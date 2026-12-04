@@ -241,6 +241,33 @@ export const SourceAndAiPanel: React.FC<Props> = ({
           captionFacebook: `[${shortVillage.toUpperCase()}] ${title}\n\n${cleanBody}\n\n#PemdesTobadak #InfoDesa`,
           hashtags: '#PemdesTobadak #InfoDesa #KabarDesa #DesaMaju',
           photoCaption: `${title} — ${brandKit.villageName}`,
+          carouselConcept: {
+            slides: [
+              {
+                badgeText: isGreetingMode ? 'UCAPAN RESMI' : 'INFO DESA',
+                title: isGreetingMode && !/^selamat\b/i.test(title) ? `Selamat ${title}` : title,
+                subtitle: cleanBody.slice(0, 125),
+              },
+              {
+                badgeText: 'SLIDE 02',
+                title: 'Pokok Informasi Utama',
+                subtitle: cleanBody.slice(0, 175),
+              },
+              {
+                badgeText: 'SLIDE 03',
+                title: 'Detail untuk Warga Desa',
+                subtitle:
+                  cleanBody.length > 140
+                    ? cleanBody.slice(140, 315)
+                    : `Informasi resmi dari ${brandKit.villageName} untuk seluruh masyarakat ${shortVillage}.`,
+              },
+              {
+                badgeText: 'SLIDE 04',
+                title: `Ikuti Info Resmi ${shortVillage}`,
+                subtitle: 'Simpan & bagikan postingan ini agar warga sekitar ikut mengetahui informasi terbaru desa.',
+              },
+            ],
+          },
           reelsConcept: {
             hook: `${title} — ${shortVillage}`,
             durationSec: 15,
@@ -301,12 +328,17 @@ export const SourceAndAiPanel: React.FC<Props> = ({
             Sesi Sementara • Tidak Disimpan ke DB
           </span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               id: 'poster' as ContentGoal,
-              title: 'Poster / Feed',
-              desc: 'Desain PNG/JPG + Caption IG & FB',
+              title: 'Single Konten / Feed',
+              desc: '1 desain PNG/JPG + Caption IG & FB',
+            },
+            {
+              id: 'carousel' as ContentGoal,
+              title: 'Konten Carousel',
+              desc: 'Multi-slide (2–10 gambar) untuk IG & FB',
             },
             {
               id: 'reels' as ContentGoal,
@@ -316,7 +348,7 @@ export const SourceAndAiPanel: React.FC<Props> = ({
             {
               id: 'paket' as ContentGoal,
               title: 'Paket Lengkap',
-              desc: 'Poster + Reels + Caption dalam 1 ZIP',
+              desc: 'Konten + Reels + Caption dalam 1 ZIP',
             },
           ].map((item) => (
             <button
@@ -357,7 +389,7 @@ export const SourceAndAiPanel: React.FC<Props> = ({
                 }`}
               >
                 <Globe className="h-3.5 w-3.5" />
-                Crawler Website
+                Radar Berita
               </button>
               <button
                 type="button"
@@ -416,7 +448,7 @@ export const SourceAndAiPanel: React.FC<Props> = ({
                   ) : (
                     <Globe className="h-4 w-4" />
                   )}
-                  {crawling ? 'Mengambil Artikel...' : 'Ambil Artikel Terbaru'}
+                  {crawling ? 'Menjalankan Radar...' : 'Jalankan Radar'}
                 </button>
               </div>
 

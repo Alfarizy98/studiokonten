@@ -13,6 +13,9 @@ import {
 import {
   AiGeneratedContent,
   BrandKit,
+  CarouselState,
+  DesignMode,
+  MasterTemplate,
   PLATFORM_PRESETS,
   PosterState,
   ReelsState,
@@ -21,6 +24,7 @@ import {
   buildCaptionTxt,
   canvasToBlob,
   downloadBlob,
+  downloadCarouselZip,
   downloadZipPackage,
 } from '../utils/downloadPackage';
 import { exportReelsToMp4 } from '../utils/reelsExporter';
@@ -28,6 +32,9 @@ import { exportReelsToMp4 } from '../utils/reelsExporter';
 interface Props {
   posterCanvasRef: React.RefObject<HTMLCanvasElement>;
   poster: PosterState;
+  designMode: DesignMode;
+  carousel: CarouselState;
+  templates: MasterTemplate[];
   reels: ReelsState;
   reelsBlob: Blob | null;
   reelsExt: 'mp4' | 'webm';
@@ -39,6 +46,9 @@ interface Props {
 export const ExportStudio: React.FC<Props> = ({
   posterCanvasRef,
   poster,
+  designMode,
+  carousel,
+  templates,
   reels,
   reelsBlob,
   reelsExt,
@@ -56,19 +66,30 @@ export const ExportStudio: React.FC<Props> = ({
     .slice(0, 40);
 
   const handleDownloadImage = async (format: 'png' | 'jpg') => {
-    const canvas = posterCanvasRef.current;
-    if (!canvas) return;
     setBusy(format);
     try {
-      const blob = await canvasToBlob(canvas, format);
-      downloadBlob(blob, `${baseSlug}-${poster.platform}.${format}`);
+      if (designMode === 'carousel' && carousel.slides.length > 0) {
+        await downloadCarouselZip({
+          carousel,
+          posterState: poster,
+          brandKit,
+          templates,
+          baseFilename: baseSlug,
+          format,
+        });
+      } else {
+        const canvas = posterCanvasRef.current;
+        if (!canvas) return;
+        const blob = await canvasToBlob(canvas, format);
+        downloadBlob(blob, `${baseSlug}-${poster.platform}.${format}`);
+      }
     } finally {
       setBusy(null);
     }
   };
 
   const handleDownloadTxt = () => {
-    const txt = buildCaptionTxt(aiContent, poster, brandKit);
+    const txt = buildCaptionTxt(aiContent, poster, brandKit, carousel, designMode);
     const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
     downloadBlob(blob, `${baseSlug}-caption.txt`);
   };
@@ -108,6 +129,9 @@ export const ExportStudio: React.FC<Props> = ({
         posterState: poster,
         brandKit,
         baseFilename: baseSlug,
+        designMode,
+        carousel,
+        templates,
       });
     } finally {
       setBusy(null);
@@ -133,8 +157,10 @@ export const ExportStudio: React.FC<Props> = ({
               Unduh Hasil Produksi Konten
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Resolusi Poster: {preset.label} ({preset.aspectLabel}) • Video Reels:
-              1080 × 1920 px (9:16)
+              {designMode === 'carousel'
+                ? `Carousel ${carousel.slides.length} Slide: ${preset.label} (${preset.aspectLabel})`
+                : `Resolusi Konten: ${preset.label} (${preset.aspectLabel})`}{' '}
+              • Video Reels: 1080 × 1920 px (9:16)
             </p>
           </div>
           <button
@@ -160,9 +186,13 @@ export const ExportStudio: React.FC<Props> = ({
             className="flex flex-col items-start rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-left transition hover:border-emerald-500"
           >
             <ImageIcon className="mb-3 h-6 w-6 text-emerald-400" />
-            <div className="font-bold text-white">Download PNG</div>
+            <div className="font-bold text-white">
+              {designMode === 'carousel' ? 'Download Semua PNG' : 'Download PNG'}
+            </div>
             <div className="mt-1 text-xs text-slate-400">
-              Kualitas tajam tanpa kompresi ({preset.aspectLabel})
+              {designMode === 'carousel'
+                ? `${carousel.slides.length} slide PNG dalam 1 ZIP (${preset.aspectLabel})`
+                : `Kualitas tajam tanpa kompresi (${preset.aspectLabel})`}
             </div>
           </button>
 
@@ -173,9 +203,13 @@ export const ExportStudio: React.FC<Props> = ({
             className="flex flex-col items-start rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-left transition hover:border-emerald-500"
           >
             <Download className="mb-3 h-6 w-6 text-sky-400" />
-            <div className="font-bold text-white">Download JPG</div>
+            <div className="font-bold text-white">
+              {designMode === 'carousel' ? 'Download Semua JPG' : 'Download JPG'}
+            </div>
             <div className="mt-1 text-xs text-slate-400">
-              Ukuran ringan siap unggah WhatsApp / Web / FB
+              {designMode === 'carousel'
+                ? `${carousel.slides.length} slide JPG ringan dalam 1 ZIP`
+                : 'Ukuran ringan siap unggah WhatsApp / Web / FB'}
             </div>
           </button>
 

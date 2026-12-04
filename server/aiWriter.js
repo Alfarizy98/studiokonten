@@ -38,6 +38,14 @@ Kembalikan HANYA JSON valid (tanpa markdown code fence) dengan struktur persis b
   "captionFacebook": "Caption Facebook yang lebih informatif dan komunikatif untuk warga desa",
   "hashtags": "#DesaMaju #InfoDesa ... (6-10 hashtag relevan)",
   "photoCaption": "Keterangan foto singkat untuk dokumentasi / alt text",
+  "carouselConcept": {
+    "slides": [
+      { "badgeText": "INFO DESA", "title": "Judul cover carousel menarik (maks 9 kata)", "subtitle": "Kalimat pengantar singkat pemancing rasa ingin tahu (12-18 kata)" },
+      { "badgeText": "SLIDE 02", "title": "Subjudul spesifik bagian 1 berita (3-6 kata)", "subtitle": "Paragraf isi slide 2 yang menjelaskan fakta utama pertama secara lengkap (20-32 kata, berbeda dari slide lain)" },
+      { "badgeText": "SLIDE 03", "title": "Subjudul spesifik bagian 2 berita (3-6 kata)", "subtitle": "Paragraf isi slide 3 yang menjelaskan detail lanjutan atau konteks berbeda (20-32 kata, berbeda dari slide lain)" },
+      { "badgeText": "SLIDE 04", "title": "Subjudul penutup / ajakan (3-6 kata)", "subtitle": "Paragraf penutup atau harapan/ajakan interaksi untuk warga desa (18-28 kata)" }
+    ]
+  },
   "reelsConcept": {
     "hook": "Kalimat pembuka 3 detik pertama untuk Reels",
     "durationSec": 15,
@@ -192,6 +200,14 @@ function generateGreetingFallback(input) {
     outroCta: `Bagikan ucapan ini kepada keluarga & warga ${shortVillage}!`,
   };
 
+  const carouselConcept = {
+    slides: [
+      { badgeText: 'UCAPAN RESMI', title: posterTitle, subtitle: `${leaderName} • ${villageName}` },
+      { badgeText: 'PESAN & DOA', title: 'Makna & Harapan Bersama', subtitle: customOrWish.slice(0, 105) },
+      { badgeText: 'PENUTUP', title: `Salam Hangat ${shortVillage}`, subtitle: 'Mari terus jaga kebersamaan, toleransi, dan gotong royong.' },
+    ],
+  };
+
   return {
     posterTitle,
     posterSubtitle,
@@ -200,6 +216,7 @@ function generateGreetingFallback(input) {
     captionFacebook,
     hashtags,
     photoCaption,
+    carouselConcept,
     reelsConcept,
   };
 }
@@ -294,6 +311,31 @@ function generateSmartLocalFallback(input) {
     outroCta: `Ikuti terus info resmi ${shortVillage}!`,
   };
 
+  const carouselConcept = {
+    slides: [
+      {
+        badgeText: 'INFO DESA',
+        title: posterTitle,
+        subtitle: (sentences[0] || newsSummary).slice(0, 125),
+      },
+      {
+        badgeText: 'SLIDE 02',
+        title: 'Fokus & Latar Belakang',
+        subtitle: (sentences[0] || newsSummary).slice(0, 175),
+      },
+      {
+        badgeText: 'SLIDE 03',
+        title: 'Detail Pelaksanaan',
+        subtitle: (sentences[1] || sentences[0] || `Informasi resmi dari ${villageName} untuk mendukung pelayanan dan pembangunan desa.`).slice(0, 175),
+      },
+      {
+        badgeText: 'SLIDE 04',
+        title: `Harapan & Dukungan Warga`,
+        subtitle: (sentences[2] || `Mari bersama mendukung program ${shortVillage}. Simpan & bagikan informasi ini kepada warga sekitar!`).slice(0, 175),
+      },
+    ],
+  };
+
   return {
     posterTitle,
     posterSubtitle,
@@ -302,6 +344,7 @@ function generateSmartLocalFallback(input) {
     captionFacebook,
     hashtags,
     photoCaption,
+    carouselConcept,
     reelsConcept,
   };
 }

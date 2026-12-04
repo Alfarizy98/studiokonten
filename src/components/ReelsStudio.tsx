@@ -400,9 +400,10 @@ export const ReelsStudio: React.FC<Props> = ({
         {/* Simulated 9:16 Phone Frame */}
         <div className="flex flex-1 flex-col items-center justify-center">
           <div
-            className="relative flex aspect-[9/16] w-full max-w-[300px] flex-col justify-between overflow-hidden rounded-3xl border-4 border-slate-800 bg-slate-950 shadow-2xl"
+            className="reels-preview-frame relative flex aspect-[9/16] w-full max-w-[300px] flex-col justify-between overflow-hidden rounded-3xl border-4 border-slate-800 bg-slate-950 shadow-2xl"
             style={{
               background: `linear-gradient(160deg, ${brandKit.colors.primary}, ${brandKit.colors.secondary})`,
+              fontFamily: brandKit.fontFamily ? `"${brandKit.fontFamily}", sans-serif` : undefined,
             }}
           >
             {activeSlide?.mediaUrl &&
@@ -426,32 +427,52 @@ export const ReelsStudio: React.FC<Props> = ({
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
 
             {/* Top Pemdes Floating Header */}
-            <div className="relative z-10 m-3.5 flex items-start justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+            <div className="relative z-10 m-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
                 {brandKit.regencyLogo && (
                   <img
                     src={brandKit.regencyLogo}
                     alt=""
-                    className="h-7 w-7 object-contain drop-shadow"
+                    className="h-5 w-5 object-contain drop-shadow"
                   />
                 )}
                 {brandKit.villageLogo && (
                   <img
                     src={brandKit.villageLogo}
                     alt=""
-                    className="h-7 w-7 object-contain drop-shadow"
+                    className="h-5 w-5 object-contain drop-shadow"
                   />
                 )}
               </div>
-              <div
-                className="border-l-2 pl-2 text-left"
-                style={{ borderColor: brandKit.colors.accent }}
-              >
-                <div className="text-[10px] font-extrabold uppercase leading-none text-white">
-                  PEMERINTAH
-                </div>
-                <div className="mt-0.5 text-[9px] font-semibold uppercase leading-none text-slate-200">
-                  {brandKit.villageName.replace(/^Pemerintah\s+/i, '')}
+              <div className="flex items-stretch gap-1.5 text-left">
+                <svg
+                  viewBox="0 0 6 44"
+                  className="h-[22px] w-[3px] shrink-0 self-center overflow-visible"
+                  style={{ filter: `drop-shadow(0 0 4px ${brandKit.colors.accent})` }}
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M0,3 A3,3 0 0 1 6,3 L6,17 L0,21.5 Z"
+                    fill="#ffffff"
+                  />
+                  <path
+                    d="M0,26.5 L6,22 L6,41 A3,3 0 0 1 0,41 Z"
+                    fill={brandKit.colors.accent}
+                  />
+                </svg>
+                <div className="py-px">
+                  <div
+                    className="text-[9px] font-extrabold uppercase leading-none text-white"
+                    style={{ color: '#ffffff' }}
+                  >
+                    PEMERINTAH
+                  </div>
+                  <div
+                    className="mt-0.5 text-[8px] font-semibold uppercase leading-none text-slate-200"
+                    style={{ color: '#f8fafc' }}
+                  >
+                    {brandKit.villageName.replace(/^Pemerintah\s+/i, '')}
+                  </div>
                 </div>
               </div>
             </div>
@@ -462,10 +483,16 @@ export const ReelsStudio: React.FC<Props> = ({
                 className="border-l-4 pl-3"
                 style={{ borderColor: brandKit.colors.accent }}
               >
-                <div className="text-base font-extrabold leading-tight text-white">
+                <div
+                  className="text-base font-extrabold leading-tight text-white"
+                  style={{ color: '#ffffff' }}
+                >
                   {activeSlide?.headline || 'Judul Slide Reels'}
                 </div>
-                <div className="mt-1 text-xs text-slate-200">
+                <div
+                  className="mt-1 text-xs text-slate-200"
+                  style={{ color: 'rgba(226, 232, 240, 0.92)' }}
+                >
                   {activeSlide?.subtitle || 'Subtitle informasi desa'}
                 </div>
               </div>

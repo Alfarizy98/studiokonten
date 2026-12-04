@@ -108,7 +108,7 @@ export const BrandKitModal: React.FC<Props> = ({
           {/* Logos */}
           <div className="grid gap-4 sm:grid-cols-2">
             {[
-              { key: 'regencyLogo' as const, label: 'Logo Kabupaten Mamuju Tengah' },
+              { key: 'regencyLogo' as const, label: 'Logo Daerah / Pendamping' },
               { key: 'villageLogo' as const, label: 'Logo Kemendes / Desa' },
             ].map((item) => (
               <div

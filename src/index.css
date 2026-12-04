@@ -39,6 +39,14 @@
   color: #1d2649 !important;
 }
 
+.djp-theme main .reels-preview-frame .text-white {
+  color: #ffffff !important;
+}
+
+.djp-theme main .reels-preview-frame .text-slate-200 {
+  color: rgba(226, 232, 240, 0.92) !important;
+}
+
 .djp-theme main .text-slate-400,
 .djp-theme main .text-slate-500 {
   color: #556278 !important;

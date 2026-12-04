@@ -6,7 +6,6 @@ import {
   Trash2,
   Newspaper,
   Image as ImageIcon,
-  Film,
   Download,
   Clock,
   LogOut,
@@ -16,8 +15,10 @@ import {
   AiGeneratedContent,
   AppSettings,
   BrandKit,
+  CarouselState,
   ContentGoal,
   CrawledArticle,
+  DesignMode,
   MasterTemplate,
   PosterState,
   ReelsState,
@@ -25,7 +26,6 @@ import {
 } from './types';
 import { SourceAndAiPanel } from './components/SourceAndAiPanel';
 import { DesignStudio } from './components/DesignStudio';
-import { ReelsStudio } from './components/ReelsStudio';
 import { ExportStudio } from './components/ExportStudio';
 import { BrandKitModal } from './components/BrandKitModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -45,16 +45,16 @@ import {
 const INITIAL_BRAND_KIT: BrandKit = {
   villageName: 'Pemerintah Desa Tobadak',
   districtName: 'Kecamatan Tobadak',
-  regencyName: 'Kabupaten Mamuju Tengah',
+  regencyName: '',
   villageLogo: '/logos/logo-kemendes.png',
   regencyLogo: '/logos/logo-mamuju-tengah.png',
   colors: {
-    primary: '#14532d',
-    secondary: '#052e16',
-    accent: '#eab308',
+    primary: '#1b2a78',
+    secondary: '#0f1847',
+    accent: '#38bdf8',
     background: '#f8fafc',
     textLight: '#ffffff',
-    textDark: '#0f172a',
+    textDark: '#1b2a78',
   },
   fontFamily: 'Open Sans',
   headerText: 'PEMERINTAH DESA',
@@ -67,61 +67,81 @@ const INITIAL_BRAND_KIT: BrandKit = {
   defaultTemplateId: 'pemdes-editorial',
 };
 
-const KEMENDESA_TEMPLATES: MasterTemplate[] = [
+const DEFAULT_TEMPLATES_FALLBACK: MasterTemplate[] = [
   {
-    id: 'kemendesa-siaran',
-    name: 'Siaran Pers Kemendesa (Tobadak)',
-    category: 'Kemendesa',
+    id: 'pemdes-editorial',
+    name: 'Branding Pemdes Elegan',
+    category: 'Utama',
     description:
-      'Gaya resmi @kemendespdt: foto atas menyatu ke latar grid putih, badge dua warna SIARAN | PERS, headline strip putih navy, dan footer bar navy Desa Tobadak.',
-    layout: 'kemendesa-siaran',
+      'Foto full-bleed dengan gradasi atmosferik, logo mengambang di kiri atas, garis aksen di kanan atas, dan footer minimalis.',
+    layout: 'pemdes-overlay',
     showHeader: true,
     showFooter: true,
     showWatermark: false,
-    overlayStyle: 'clean-light',
-    badgeText: 'SIARAN PERS',
+    overlayStyle: 'gradient-bottom',
+    badgeText: 'INFO DESA',
   },
   {
-    id: 'kemendesa-quote',
-    name: 'Kutipan Tokoh Kemendesa (Tobadak)',
-    category: 'Kemendesa',
-    description:
-      'Gaya kutipan @kemendespdt: potret bulat Kepala Desa/tokoh di atas latar grid putih, tanda kutip besar, teks navy tegas, dan footer bar Desa Tobadak.',
-    layout: 'kemendesa-quote',
+    id: 'berita-modern',
+    name: 'Berita Desa Modern',
+    category: 'Berita',
+    description: 'Layout berita bersih dengan foto utama, badge kategori, dan footer identitas desa.',
+    layout: 'photo-top',
     showHeader: true,
     showFooter: true,
-    showWatermark: false,
-    overlayStyle: 'clean-light',
-    badgeText: 'KUTIPAN DESA',
+    showWatermark: true,
+    overlayStyle: 'gradient-bottom',
+    badgeText: 'BERITA DESA',
   },
   {
-    id: 'kemendesa-info',
-    name: 'Info Program Kemendesa (Tobadak)',
-    category: 'Kemendesa',
-    description:
-      'Gaya pengumuman program @kemendespdt: header navy, foto berbingkai rapi di atas grid putih, ringkasan beraksen garis biru, dan footer bar Desa Tobadak.',
-    layout: 'kemendesa-info',
+    id: 'pengumuman-resmi',
+    name: 'Pengumuman Resmi',
+    category: 'Pengumuman',
+    description: 'Header tegas dengan warna branding utama, cocok untuk edaran dan layanan publik.',
+    layout: 'banner-official',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: true,
+    overlayStyle: 'solid-card',
+    badgeText: 'PENGUMUMAN',
+  },
+  {
+    id: 'agenda-kegiatan',
+    name: 'Agenda & Kegiatan',
+    category: 'Agenda',
+    description: 'Fokus visual penuh dengan kartu judul di bagian bawah untuk dokumentasi kegiatan.',
+    layout: 'full-bleed',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: true,
+    overlayStyle: 'gradient-bottom',
+    badgeText: 'KEGIATAN DESA',
+  },
+  {
+    id: 'umkm-potensi',
+    name: 'Potensi & UMKM Desa',
+    category: 'Ekonomi',
+    description: 'Tampilan hangat dengan aksen warna cerah untuk promosi produk lokal dan wisata.',
+    layout: 'split-frame',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: true,
+    overlayStyle: 'accent-frame',
+    badgeText: 'POTENSI DESA',
+  },
+  {
+    id: 'infografis-ringkas',
+    name: 'Ringkasan Informasi',
+    category: 'Edukasi',
+    description: 'Menonjolkan judul dan ringkasan berita agar mudah dibaca di feed media sosial.',
+    layout: 'editorial-card',
     showHeader: true,
     showFooter: true,
     showWatermark: false,
     overlayStyle: 'clean-light',
-    badgeText: 'INFO PROGRAM',
+    badgeText: 'INFO WARGA',
   },
 ];
-
-const PEMDES_EDITORIAL_TEMPLATE: MasterTemplate = {
-  id: 'pemdes-editorial',
-  name: 'Branding Pemdes Elegan',
-  category: 'Utama',
-  description:
-    'Foto full-bleed dengan gradasi hijau atmosferik, logo mengambang di kiri atas, garis aksen emas di kanan atas, dan footer minimalis.',
-  layout: 'pemdes-overlay',
-  showHeader: true,
-  showFooter: true,
-  showWatermark: false,
-  overlayStyle: 'gradient-bottom',
-  badgeText: 'INFO DESA',
-};
 
 const INITIAL_SETTINGS: AppSettings = {
   operatorName: 'Operator Desa Tobadak',
@@ -154,6 +174,9 @@ function createInitialPoster(brandKit: BrandKit, settings: AppSettings): PosterS
       year: 'numeric',
     }),
     photoUrl: '',
+    photoOffsetX: 0,
+    photoOffsetY: 0,
+    photoZoom: 1,
     fontFamily: brandKit.fontFamily || 'Plus Jakarta Sans',
     primaryColor: brandKit.colors.primary,
     accentColor: brandKit.colors.accent,
@@ -161,6 +184,57 @@ function createInitialPoster(brandKit: BrandKit, settings: AppSettings): PosterS
     showHeader: true,
     showFooter: true,
     showWatermark: false,
+  };
+}
+
+function createInitialCarousel(brandKit: BrandKit): CarouselState {
+  const todayLabel = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const tplId = brandKit.defaultTemplateId || 'pemdes-editorial';
+  return {
+    activeIndex: 0,
+    showSlideNumber: true,
+    slides: [
+      {
+        id: 'carousel-init-1',
+        templateId: tplId,
+        badgeText: 'INFO DESA',
+        title: 'Informasi & Layanan Terbaru Desa Tobadak',
+        subtitle: 'Geser untuk melihat poin-poin penting informasi resmi desa →',
+        dateLabel: todayLabel,
+        photoUrl: '',
+        photoOffsetX: 0,
+        photoOffsetY: 0,
+        photoZoom: 1,
+      },
+      {
+        id: 'carousel-init-2',
+        templateId: tplId,
+        badgeText: 'SLIDE 02',
+        title: 'Ringkasan Informasi untuk Warga',
+        subtitle: 'Isi poin informasi penting, jadwal kegiatan, atau detail layanan publik desa di slide ini.',
+        dateLabel: todayLabel,
+        photoUrl: '',
+        photoOffsetX: 0,
+        photoOffsetY: 0,
+        photoZoom: 1,
+      },
+      {
+        id: 'carousel-init-3',
+        templateId: tplId,
+        badgeText: 'PENUTUP',
+        title: 'Bagikan & Ikuti Info Resmi Desa',
+        subtitle: 'Simpan dan bagikan postingan ini agar warga sekitar ikut mengetahui.',
+        dateLabel: todayLabel,
+        photoUrl: '',
+        photoOffsetX: 0,
+        photoOffsetY: 0,
+        photoZoom: 1,
+      },
+    ],
   };
 }
 
@@ -194,7 +268,7 @@ export function App() {
   // PERMANENT DATA
   const [brandKit, setBrandKit] = useState<BrandKit>(INITIAL_BRAND_KIT);
   const [settings, setSettings] = useState<AppSettings>(INITIAL_SETTINGS);
-  const [templates, setTemplates] = useState<MasterTemplate[]>([]);
+  const [templates, setTemplates] = useState<MasterTemplate[]>(DEFAULT_TEMPLATES_FALLBACK);
   const [brandModalOpen, setBrandModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
 
@@ -204,6 +278,10 @@ export function App() {
   const [aiContent, setAiContent] = useState<AiGeneratedContent | null>(null);
   const [poster, setPoster] = useState<PosterState>(() =>
     createInitialPoster(INITIAL_BRAND_KIT, INITIAL_SETTINGS)
+  );
+  const [designMode, setDesignMode] = useState<DesignMode>('single');
+  const [carousel, setCarousel] = useState<CarouselState>(() =>
+    createInitialCarousel(INITIAL_BRAND_KIT)
   );
   const [reels, setReels] = useState<ReelsState>(() => createInitialReels());
   const [reelsBlob, setReelsBlob] = useState<Blob | null>(null);
@@ -296,11 +374,13 @@ export function App() {
         }
 
         const loadedTemplates: MasterTemplate[] = Array.isArray(tpls) ? tpls : [];
-        const baseTemplates = [PEMDES_EDITORIAL_TEMPLATE, ...KEMENDESA_TEMPLATES];
-        const missingDefaults = baseTemplates.filter(
-          (bt) => !loadedTemplates.some((lt) => lt.id === bt.id)
+        const missingDefaults = DEFAULT_TEMPLATES_FALLBACK.filter(
+          (dt) => !loadedTemplates.some((lt) => lt.id === dt.id)
         );
-        const finalTemplates = [...missingDefaults, ...loadedTemplates];
+        const finalTemplates =
+          loadedTemplates.length > 0
+            ? [...missingDefaults, ...loadedTemplates]
+            : DEFAULT_TEMPLATES_FALLBACK;
         setTemplates(finalTemplates);
 
         setPoster((prev) => ({
@@ -358,6 +438,8 @@ export function App() {
     setSelectedArticle(null);
     setAiContent(null);
     setPoster(createInitialPoster(brandKit, settings));
+    setDesignMode('single');
+    setCarousel(createInitialCarousel(brandKit));
     setReels(createInitialReels());
     setReelsBlob(null);
     setSessionExpiresAt(Date.now() + (settings.sessionTtlMinutes || 60) * 60 * 1000);
@@ -425,6 +507,60 @@ export function App() {
       badgeText: data.badgeText || prev.badgeText,
     }));
 
+    if (data.ai?.carouselConcept?.slides?.length) {
+      const dateVal = data.dateLabel || poster.dateLabel;
+      const defaultTpl = poster.templateId || brandKit.defaultTemplateId || 'pemdes-editorial';
+      setCarousel((prev) => ({
+        ...prev,
+        activeIndex: 0,
+        slides: data.ai.carouselConcept!.slides.map((s, idx) => ({
+          id: `ai-car-${idx}-${Date.now()}`,
+          templateId: defaultTpl,
+          badgeText: s.badgeText || data.badgeText || `SLIDE ${idx + 1}`,
+          title: s.title || data.title,
+          subtitle: s.subtitle || data.subtitle,
+          dateLabel: dateVal,
+          photoUrl: data.photoUrl || prev.slides[0]?.photoUrl || prev.slides[idx]?.photoUrl || '',
+          photoOffsetX: 0,
+          photoOffsetY: 0,
+          photoZoom: 1,
+        })),
+      }));
+    } else if (data.ai?.reelsConcept?.slides?.length) {
+      const dateVal = data.dateLabel || poster.dateLabel;
+      const defaultTpl = poster.templateId || brandKit.defaultTemplateId || 'pemdes-editorial';
+      setCarousel((prev) => ({
+        ...prev,
+        activeIndex: 0,
+        slides: [
+          {
+            id: `ai-car-0-${Date.now()}`,
+            templateId: defaultTpl,
+            badgeText: data.badgeText || 'INFO DESA',
+            title: data.title,
+            subtitle: data.subtitle,
+            dateLabel: dateVal,
+            photoUrl: data.photoUrl || prev.slides[0]?.photoUrl || '',
+            photoOffsetX: 0,
+            photoOffsetY: 0,
+            photoZoom: 1,
+          },
+          ...data.ai.reelsConcept.slides.map((s, idx) => ({
+            id: `ai-car-${idx + 1}-${Date.now()}`,
+            templateId: defaultTpl,
+            badgeText: `SLIDE ${String(idx + 2).padStart(2, '0')}`,
+            title: s.headline,
+            subtitle: s.subtitle,
+            dateLabel: dateVal,
+            photoUrl: data.photoUrl || prev.slides[0]?.photoUrl || '',
+            photoOffsetX: 0,
+            photoOffsetY: 0,
+            photoZoom: 1,
+          })),
+        ],
+      }));
+    }
+
     if (data.ai?.reelsConcept) {
       setReels((prev) => ({
         ...prev,
@@ -455,9 +591,8 @@ export function App() {
 
   const navSteps: { id: StudioStep; label: string; icon: React.ReactNode }[] = [
     { id: 'source', label: '1. Sumber & AI Writer', icon: <Newspaper className="h-4 w-4" /> },
-    { id: 'design', label: '2. Design Poster', icon: <ImageIcon className="h-4 w-4" /> },
-    { id: 'reels', label: '3. Reels Generator', icon: <Film className="h-4 w-4" /> },
-    { id: 'export', label: '4. Download & Post', icon: <Download className="h-4 w-4" /> },
+    { id: 'design', label: '2. Design Konten', icon: <ImageIcon className="h-4 w-4" /> },
+    { id: 'export', label: '3. Download & Post', icon: <Download className="h-4 w-4" /> },
   ];
 
   if (authChecking) {
@@ -489,7 +624,7 @@ export function App() {
                 Studio Konten Desa Tobadak
               </h1>
               <p className="text-xs text-[#dadff1]">
-                Kec. Tobadak, Kab. Mamuju Tengah • {authUser.name} ({authUser.email})
+                Kec. Tobadak • {authUser.name} ({authUser.email})
               </p>
             </div>
           </div>
@@ -570,7 +705,12 @@ export function App() {
             sessionId={sessionId}
             brandKit={brandKit}
             contentGoal={contentGoal}
-            onChangeGoal={setContentGoal}
+            onChangeGoal={(goal) => {
+              setContentGoal(goal);
+              if (goal === 'carousel') setDesignMode('carousel');
+              else if (goal === 'reels') setDesignMode('reels');
+              else if (goal === 'poster') setDesignMode('single');
+            }}
             crawledArticles={crawledArticles}
             onCrawledArticles={setCrawledArticles}
             selectedArticle={selectedArticle}
@@ -578,9 +718,7 @@ export function App() {
             aiContent={aiContent}
             onAiContentChange={setAiContent}
             onApplyToStudio={handleApplyAiToStudio}
-            onGoToNextStep={() =>
-              setStep(contentGoal === 'reels' ? 'reels' : 'design')
-            }
+            onGoToNextStep={() => setStep('design')}
           />
         )}
 
@@ -588,6 +726,21 @@ export function App() {
           <DesignStudio
             poster={poster}
             onChangePoster={setPoster}
+            designMode={designMode}
+            onChangeDesignMode={setDesignMode}
+            carousel={carousel}
+            onChangeCarousel={setCarousel}
+            reels={reels}
+            onChangeReels={(next) => {
+              setReels(next);
+              setReelsBlob(null);
+            }}
+            reelsBlob={reelsBlob}
+            reelsExt={reelsExt}
+            onRenderedVideo={(blob, ext) => {
+              setReelsBlob(blob);
+              setReelsExt(ext);
+            }}
             brandKit={brandKit}
             templates={templates}
             onSaveMasterTemplate={handleSaveMasterTemplate}
@@ -595,27 +748,13 @@ export function App() {
           />
         )}
 
-        {step === 'reels' && (
-          <ReelsStudio
-            reels={reels}
-            onChangeReels={(next) => {
-              setReels(next);
-              setReelsBlob(null);
-            }}
-            brandKit={brandKit}
-            renderedBlob={reelsBlob}
-            renderedExt={reelsExt}
-            onRenderedVideo={(blob, ext) => {
-              setReelsBlob(blob);
-              setReelsExt(ext);
-            }}
-          />
-        )}
-
         {step === 'export' && (
           <ExportStudio
             posterCanvasRef={exportCanvasRef}
             poster={poster}
+            designMode={designMode}
+            carousel={carousel}
+            templates={templates}
             reels={reels}
             reelsBlob={reelsBlob}
             reelsExt={reelsExt}
@@ -628,8 +767,8 @@ export function App() {
           />
         )}
 
-        {/* Hidden offscreen canvas kept mounted when not on Design tab */}
-        {step !== 'design' && (
+        {/* Hidden offscreen canvas kept mounted when not rendering single/carousel preview */}
+        {(step !== 'design' || designMode === 'reels') && (
           <canvas ref={exportCanvasRef} className="hidden" />
         )}
       </main>

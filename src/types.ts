@@ -79,16 +79,7 @@ export interface MasterTemplate {
   name: string;
   category: string;
   description: string;
-  layout:
-    | 'pemdes-overlay'
-    | 'kemendesa-siaran'
-    | 'kemendesa-quote'
-    | 'kemendesa-info'
-    | 'photo-top'
-    | 'banner-official'
-    | 'full-bleed'
-    | 'split-frame'
-    | 'editorial-card';
+  layout: 'pemdes-overlay' | 'photo-top' | 'banner-official' | 'full-bleed' | 'split-frame' | 'editorial-card';
   showHeader: boolean;
   showFooter: boolean;
   showWatermark: boolean;
@@ -112,6 +103,12 @@ export interface ReelsSlideConcept {
   durationSec: number;
 }
 
+export interface CarouselSlideConcept {
+  badgeText: string;
+  title: string;
+  subtitle: string;
+}
+
 export interface AiGeneratedContent {
   provider?: string;
   posterTitle: string;
@@ -121,12 +118,36 @@ export interface AiGeneratedContent {
   captionFacebook: string;
   hashtags: string;
   photoCaption: string;
+  carouselConcept?: {
+    slides: CarouselSlideConcept[];
+  };
   reelsConcept: {
     hook: string;
     durationSec: number;
     slides: ReelsSlideConcept[];
     outroCta: string;
   };
+}
+
+export type DesignMode = 'single' | 'carousel' | 'reels';
+
+export interface CarouselSlide {
+  id: string;
+  templateId: string;
+  badgeText: string;
+  title: string;
+  subtitle: string;
+  dateLabel: string;
+  photoUrl: string;
+  photoOffsetX?: number;
+  photoOffsetY?: number;
+  photoZoom?: number;
+}
+
+export interface CarouselState {
+  slides: CarouselSlide[];
+  activeIndex: number;
+  showSlideNumber: boolean;
 }
 
 export interface PosterState {
@@ -137,6 +158,9 @@ export interface PosterState {
   subtitle: string;
   dateLabel: string;
   photoUrl: string;
+  photoOffsetX?: number;
+  photoOffsetY?: number;
+  photoZoom?: number;
   fontFamily: string;
   primaryColor: string;
   accentColor: string;
@@ -164,5 +188,5 @@ export interface ReelsState {
   slides: ReelsMediaSlide[];
 }
 
-export type StudioStep = 'source' | 'design' | 'reels' | 'export';
-export type ContentGoal = 'poster' | 'reels' | 'paket';
+export type StudioStep = 'source' | 'design' | 'export';
+export type ContentGoal = 'poster' | 'carousel' | 'reels' | 'paket';

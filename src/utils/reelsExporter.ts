@@ -1,6 +1,6 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { BrandKit, ReelsState } from '../types';
-import { loadImage, resolveCorsSafeImageUrl } from './posterRenderer';
+import { drawMastheadRule, loadImage, resolveCorsSafeImageUrl } from './posterRenderer';
 
 const REELS_W = 1080;
 const REELS_H = 1920;
@@ -60,17 +60,16 @@ export function drawReelsBrandingOverlay(
 ) {
   const font = brandKit.fontFamily || 'Plus Jakarta Sans';
   const accent = brandKit.colors.accent || '#eab308';
-  const padX = 48;
-  const topY = 64;
-
-  // Left: Regency + Village logos floating cleanly
-  let lx = padX;
+  // Left: Regency + Village logos tucked slightly closer to top-left corner
+  const logoSize = 54;
+  const logoTopY = 48;
+  let lx = 36;
   if (regencyLogo) {
-    ctx.drawImage(regencyLogo, lx, topY, 68, 68);
-    lx += 82;
+    ctx.drawImage(regencyLogo, lx, logoTopY, logoSize, logoSize);
+    lx += logoSize + 12;
   }
   if (villageLogo) {
-    ctx.drawImage(villageLogo, lx, topY, 68, 68);
+    ctx.drawImage(villageLogo, lx, logoTopY, logoSize, logoSize);
   }
 
   // Right: Gold vertical bar + stacked PEMERINTAH / DESA ...
@@ -79,24 +78,28 @@ export function drawReelsBrandingOverlay(
   const line1 = hasPem ? 'PEMERINTAH' : 'PEMERINTAH';
   const line2 = hasPem ? rawName.replace(/^PEMERINTAH\s+/, '') : rawName;
 
-  ctx.font = `800 32px "${font}", sans-serif`;
+  ctx.font = `800 26px "${font}", sans-serif`;
   const w1 = ctx.measureText(line1).width;
-  ctx.font = `700 24px "${font}", sans-serif`;
+  ctx.font = `700 20px "${font}", sans-serif`;
   const w2 = ctx.measureText(line2).width;
   const blockW = Math.max(w1, w2);
-  const barX = REELS_W - padX - blockW - 18;
+  const ruleW = 6;
+  const ruleGap = 14;
+  const rightPadX = 36;
+  const barX = REELS_W - rightPadX - blockW - ruleW - ruleGap;
+  const mastheadTop = logoTopY + Math.round((logoSize - 48) / 2);
+  const textX = barX + ruleW + ruleGap;
 
-  ctx.fillStyle = accent;
-  ctx.fillRect(barX, topY + 4, 5, 62);
+  drawMastheadRule(ctx, barX, mastheadTop + 2, 45, ruleW, accent);
 
   ctx.fillStyle = '#ffffff';
   ctx.textBaseline = 'top';
-  ctx.font = `800 32px "${font}", sans-serif`;
-  ctx.fillText(line1, barX + 16, topY + 2);
+  ctx.font = `800 26px "${font}", sans-serif`;
+  ctx.fillText(line1, textX, mastheadTop);
 
   ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  ctx.font = `700 24px "${font}", sans-serif`;
-  ctx.fillText(line2, barX + 16, topY + 38);
+  ctx.font = `700 20px "${font}", sans-serif`;
+  ctx.fillText(line2, textX, mastheadTop + 28);
 }
 
 export async function exportReelsToMp4(
