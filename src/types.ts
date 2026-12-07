@@ -79,7 +79,17 @@ export interface MasterTemplate {
   name: string;
   category: string;
   description: string;
-  layout: 'pemdes-overlay' | 'photo-top' | 'banner-official' | 'full-bleed' | 'split-frame' | 'editorial-card';
+  layout:
+    | 'pemdes-overlay'
+    | 'photo-top'
+    | 'banner-official'
+    | 'full-bleed'
+    | 'split-frame'
+    | 'editorial-card'
+    | 'galeri-kegiatan'
+    | 'natal-elegan'
+    | 'natal-hangat'
+    | 'tahun-baru';
   showHeader: boolean;
   showFooter: boolean;
   showWatermark: boolean;

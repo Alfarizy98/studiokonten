@@ -434,6 +434,698 @@ function drawCarouselSlideBadge(
   ctx.restore();
 }
 
+function drawSparkleStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+  alpha = 0.85
+) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.28;
+    const angle = (i * Math.PI) / 4;
+    const px = cx + Math.cos(angle) * rad;
+    const py = cy + Math.sin(angle) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSnowflake(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+  alpha = 0.35
+) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.2, r * 0.14);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawFireworkBurst(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+  alpha = 0.5
+) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  const rays = 14;
+  for (let i = 0; i < rays; i++) {
+    const a = (i * Math.PI * 2) / rays;
+    const inner = r * 0.22;
+    const outer = i % 2 === 0 ? r : r * 0.68;
+    ctx.lineWidth = Math.max(1.5, r * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer, Math.max(2, r * 0.045), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFloatingMasthead(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  scale: number,
+  font: string,
+  accent: string,
+  brandKit: BrandKit,
+  villageLogoImg: HTMLImageElement | null,
+  regencyLogoImg: HTMLImageElement | null
+) {
+  const logoSize = Math.round(58 * scale);
+  const logoTopY = Math.round(30 * scale);
+  let lx = Math.round(38 * scale);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 10 * scale;
+  if (regencyLogoImg) {
+    drawContainLogo(ctx, regencyLogoImg, lx, logoTopY, logoSize);
+  } else {
+    drawDefaultEmblemLogo(ctx, lx, logoTopY, logoSize, 'regency', accent);
+  }
+  lx += logoSize + Math.round(12 * scale);
+
+  if (villageLogoImg) {
+    drawContainLogo(ctx, villageLogoImg, lx, logoTopY, logoSize);
+  } else {
+    drawDefaultEmblemLogo(ctx, lx, logoTopY, logoSize, 'village', accent);
+  }
+  ctx.restore();
+
+  const rawName = (brandKit.villageName || 'PEMERINTAH DESA TOBADAK').trim().toUpperCase();
+  const hasPem = rawName.startsWith('PEMERINTAH ');
+  const line1 = 'PEMERINTAH';
+  const line2 = hasPem ? rawName.replace(/^PEMERINTAH\s+/, '') : rawName;
+
+  const line1FontSize = Math.round(26 * scale);
+  const line2FontSize = Math.round(20 * scale);
+  ctx.font = `800 ${line1FontSize}px "${font}", sans-serif`;
+  const w1 = ctx.measureText(line1).width;
+  ctx.font = `700 ${line2FontSize}px "${font}", sans-serif`;
+  const w2 = ctx.measureText(line2).width;
+
+  const ruleW = Math.round(6 * scale);
+  const ruleGapText = Math.round(14 * scale);
+  const textBlockW = Math.max(w1, w2);
+  const rightPadX = Math.round(38 * scale);
+  const barX = W - rightPadX - textBlockW - ruleW - ruleGapText;
+  const mastheadTop = logoTopY + Math.round((logoSize - Math.round(48 * scale)) / 2);
+  const textX = barX + ruleW + ruleGapText;
+
+  drawMastheadRule(ctx, barX, mastheadTop + Math.round(2 * scale), Math.round(45 * scale), ruleW, accent);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'top';
+  ctx.font = `800 ${line1FontSize}px "${font}", sans-serif`;
+  ctx.fillText(line1, textX, mastheadTop);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 ${line2FontSize}px "${font}", sans-serif`;
+  ctx.fillText(line2, textX, mastheadTop + Math.round(28 * scale));
+}
+
+function renderFestiveTemplate(params: {
+  ctx: CanvasRenderingContext2D;
+  layout: 'natal-elegan' | 'natal-hangat' | 'tahun-baru';
+  W: number;
+  H: number;
+  scale: number;
+  isLandscape: boolean;
+  font: string;
+  poster: PosterState;
+  brandKit: BrandKit;
+  photoImg: HTMLImageElement | null;
+  villageLogoImg: HTMLImageElement | null;
+  regencyLogoImg: HTMLImageElement | null;
+  photoAdjust: PhotoAdjust;
+  carouselMeta?: CarouselRenderMeta;
+}) {
+  const {
+    ctx,
+    layout,
+    W,
+    H,
+    scale,
+    isLandscape,
+    font,
+    poster,
+    brandKit,
+    photoImg,
+    villageLogoImg,
+    regencyLogoImg,
+    photoAdjust,
+    carouselMeta,
+  } = params;
+
+  const isCarouselBodySlide = Boolean(
+    carouselMeta && carouselMeta.total > 1 && carouselMeta.current > 1
+  );
+
+  // Palette per festive theme
+  const theme =
+    layout === 'natal-elegan'
+      ? {
+          bgTop: '#063b2b',
+          bgBot: '#031d15',
+          accent: '#f5c451',
+          badgeTextColor: '#1f2937',
+          footerBg: '#031a13',
+        }
+      : layout === 'natal-hangat'
+        ? {
+            bgTop: '#7f1d1d',
+            bgBot: '#fcf7ee',
+            accent: '#eab308',
+            badgeTextColor: '#ffffff',
+            footerBg: '#7f1d1d',
+          }
+        : {
+            bgTop: '#0b193c',
+            bgBot: '#030817',
+            accent: '#fbbf24',
+            badgeTextColor: '#0f172a',
+            footerBg: '#040a1c',
+          };
+
+  if (layout === 'natal-hangat') {
+    // Warm cream card greeting layout with crimson header & framed photo
+    ctx.fillStyle = theme.bgBot;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle festive snowflakes on cream canvas
+    drawSnowflake(ctx, W * 0.12, H * 0.24, Math.round(28 * scale), '#b91c1c', 0.14);
+    drawSnowflake(ctx, W * 0.88, H * 0.28, Math.round(34 * scale), '#14532d', 0.14);
+    drawSnowflake(ctx, W * 0.14, H * 0.78, Math.round(22 * scale), '#d97706', 0.18);
+    drawSparkleStar(ctx, W * 0.86, H * 0.76, Math.round(16 * scale), '#d97706', 0.45);
+
+    const headerH = poster.showHeader ? Math.round(118 * scale) : 0;
+    const footerH = poster.showFooter ? Math.round(86 * scale) : 0;
+
+    if (poster.showHeader) {
+      ctx.fillStyle = theme.bgTop;
+      ctx.fillRect(0, 0, W, headerH);
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(0, headerH - Math.round(5 * scale), W, Math.round(5 * scale));
+
+      const logoSize = Math.round(60 * scale);
+      const padX = Math.round(34 * scale);
+      const logoY = Math.round((headerH - logoSize) / 2 - 2 * scale);
+      let lx = padX;
+      if (regencyLogoImg) drawContainLogo(ctx, regencyLogoImg, lx, logoY, logoSize);
+      else drawDefaultEmblemLogo(ctx, lx, logoY, logoSize, 'regency', theme.accent);
+      lx += logoSize + Math.round(12 * scale);
+
+      if (villageLogoImg) drawContainLogo(ctx, villageLogoImg, lx, logoY, logoSize);
+      else drawDefaultEmblemLogo(ctx, lx, logoY, logoSize, 'village', theme.accent);
+      lx += logoSize + Math.round(18 * scale);
+
+      const logoCenterY = logoY + logoSize / 2;
+      const ruleW = Math.round(6 * scale);
+      const ruleH = Math.round(44 * scale);
+      drawMastheadRule(ctx, lx, Math.round(logoCenterY - ruleH / 2), ruleH, ruleW, theme.accent);
+      lx += ruleW + Math.round(14 * scale);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 ${Math.round(25 * scale)}px "${font}", sans-serif`;
+      ctx.fillText(brandKit.villageName.toUpperCase(), lx, logoCenterY - Math.round(12 * scale));
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.92)';
+      ctx.font = `600 ${Math.round(18 * scale)}px "${font}", sans-serif`;
+      ctx.fillText(brandKit.districtName || brandKit.headerText, lx, logoCenterY + Math.round(14 * scale));
+    }
+
+    // Photo showcase frame
+    const padX = Math.round(56 * scale);
+    const bodyTop = headerH + Math.round(30 * scale);
+    const bodyAvailH = H - headerH - footerH - Math.round(56 * scale);
+
+    if (isLandscape) {
+      const cardW = Math.round(W * 0.4);
+      const cardH = Math.round(bodyAvailH * 0.88);
+      const cardX = padX;
+      const cardY = bodyTop + Math.round((bodyAvailH - cardH) / 2);
+      ctx.save();
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24 * scale);
+      ctx.clip();
+      if (photoImg) {
+        drawCoverImage(ctx, photoImg, cardX, cardY, cardW, cardH, photoAdjust);
+      } else {
+        const g = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+        g.addColorStop(0, '#991b1b');
+        g.addColorStop(1, '#14532d');
+        ctx.fillStyle = g;
+        ctx.fillRect(cardX, cardY, cardW, cardH);
+        drawSparkleStar(ctx, cardX + cardW / 2, cardY + cardH / 2, Math.round(42 * scale), theme.accent, 0.9);
+      }
+      ctx.restore();
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = Math.max(3, Math.round(4 * scale));
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24 * scale);
+      ctx.stroke();
+
+      const textX = cardX + cardW + Math.round(44 * scale);
+      const textW = W - textX - padX;
+      const badgeH = Math.round(42 * scale);
+      const titleSize = Math.round(44 * scale);
+      const subSize = Math.round(24 * scale);
+
+      ctx.font = `800 ${titleSize}px "${font}", sans-serif`;
+      const tLines = wrapText(ctx, poster.title || 'Selamat Hari Raya Natal', textW).slice(0, 4);
+      ctx.font = `500 ${subSize}px "${font}", sans-serif`;
+      const sLines = wrapText(ctx, poster.subtitle || '', textW).slice(0, 4);
+
+      let cy = cardY + Math.round(14 * scale);
+      if (poster.badgeText) {
+        ctx.font = `800 ${Math.round(20 * scale)}px "${font}", sans-serif`;
+        const bw = ctx.measureText(poster.badgeText.toUpperCase()).width + Math.round(32 * scale);
+        ctx.fillStyle = '#991b1b';
+        drawRoundedRect(ctx, textX, cy, bw, badgeH, 8 * scale);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(poster.badgeText.toUpperCase(), textX + Math.round(16 * scale), cy + badgeH / 2);
+        cy += badgeH + Math.round(20 * scale);
+      }
+      ctx.fillStyle = '#7f1d1d';
+      ctx.textBaseline = 'top';
+      ctx.font = `800 ${titleSize}px "${font}", sans-serif`;
+      for (const line of tLines) {
+        ctx.fillText(line, textX, cy);
+        cy += Math.round(titleSize * 1.18);
+      }
+      cy += Math.round(14 * scale);
+      ctx.fillStyle = '#334155';
+      ctx.font = `500 ${subSize}px "${font}", sans-serif`;
+      for (const line of sLines) {
+        ctx.fillText(line, textX, cy);
+        cy += Math.round(subSize * 1.38);
+      }
+    } else {
+      const frameW = Math.round(W * 0.72);
+      const frameH = Math.round(bodyAvailH * 0.48);
+      const frameX = Math.round((W - frameW) / 2);
+      const frameY = bodyTop;
+
+      ctx.save();
+      drawRoundedRect(ctx, frameX, frameY, frameW, frameH, 28 * scale);
+      ctx.clip();
+      if (photoImg) {
+        drawCoverImage(ctx, photoImg, frameX, frameY, frameW, frameH, photoAdjust);
+      } else {
+        const g = ctx.createLinearGradient(frameX, frameY, frameX + frameW, frameY + frameH);
+        g.addColorStop(0, '#991b1b');
+        g.addColorStop(1, '#14532d');
+        ctx.fillStyle = g;
+        ctx.fillRect(frameX, frameY, frameW, frameH);
+        drawSparkleStar(ctx, frameX + frameW / 2, frameY + frameH / 2, Math.round(52 * scale), theme.accent, 0.9);
+      }
+      ctx.restore();
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = Math.max(3, Math.round(5 * scale));
+      drawRoundedRect(ctx, frameX, frameY, frameW, frameH, 28 * scale);
+      ctx.stroke();
+
+      // Centered festive greeting block below photo
+      const textW = W - padX * 2;
+      let cy = frameY + frameH + Math.round(34 * scale);
+      if (poster.badgeText) {
+        ctx.font = `800 ${Math.round(21 * scale)}px "${font}", sans-serif`;
+        const bText = poster.badgeText.toUpperCase();
+        const bw = ctx.measureText(bText).width + Math.round(38 * scale);
+        const bh = Math.round(42 * scale);
+        ctx.fillStyle = '#991b1b';
+        drawRoundedRect(ctx, (W - bw) / 2, cy, bw, bh, 999);
+        ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bText, W / 2, cy + bh / 2 + 1);
+        cy += bh + Math.round(22 * scale);
+      }
+
+      const titleSize = Math.round(52 * scale);
+      ctx.fillStyle = '#7f1d1d';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = `800 ${titleSize}px "${font}", sans-serif`;
+      const tLines = wrapText(ctx, poster.title || 'Selamat Hari Raya Natal', textW).slice(0, 3);
+      for (const line of tLines) {
+        ctx.fillText(line, W / 2, cy);
+        cy += Math.round(titleSize * 1.18);
+      }
+
+      cy += Math.round(14 * scale);
+      ctx.fillStyle = theme.accent;
+      drawRoundedRect(ctx, W / 2 - Math.round(48 * scale), cy, Math.round(96 * scale), Math.round(4 * scale), 2);
+      ctx.fill();
+      cy += Math.round(18 * scale);
+
+      const subSize = Math.round(28 * scale);
+      ctx.fillStyle = '#334155';
+      ctx.font = `500 ${subSize}px "${font}", sans-serif`;
+      const sLines = wrapText(ctx, poster.subtitle || '', textW).slice(0, isCarouselBodySlide ? 5 : 3);
+      for (const line of sLines) {
+        ctx.fillText(line, W / 2, cy);
+        cy += Math.round(subSize * 1.4);
+      }
+      ctx.textAlign = 'left';
+    }
+
+    if (poster.showFooter) {
+      const footerY = H - footerH;
+      ctx.fillStyle = theme.footerBg;
+      ctx.fillRect(0, footerY, W, footerH);
+      drawPemdesMinimalIcons(
+        ctx,
+        Math.round(44 * scale),
+        footerY + footerH / 2,
+        W - Math.round(44 * scale),
+        scale,
+        brandKit.websiteUrl || 'www.tobadak.desa.id',
+        brandKit.socialHandle || 'Pemdes Tobadak',
+        font,
+        theme.accent,
+        theme.footerBg,
+        Boolean(carouselMeta?.showSlideNumber)
+      );
+    }
+    drawCarouselSlideBadge(
+      ctx,
+      scale,
+      font,
+      theme.accent,
+      poster.showFooter ? H - footerH / 2 : H - Math.round(30 * scale),
+      W - Math.round(44 * scale),
+      carouselMeta
+    );
+    return;
+  }
+
+  // Full-bleed festive layouts: 'natal-elegan' & 'tahun-baru'
+  if (photoImg) {
+    drawCoverImage(ctx, photoImg, 0, 0, W, H, photoAdjust);
+  } else {
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, theme.bgTop);
+    bgGrad.addColorStop(1, theme.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  const alpha = Math.max(0.42, Math.min(0.95, poster.overlayOpacity));
+  if (isCarouselBodySlide) {
+    const fullGrad = ctx.createLinearGradient(0, 0, 0, H);
+    fullGrad.addColorStop(0, theme.bgTop + 'd9');
+    fullGrad.addColorStop(1, theme.bgBot + 'f0');
+    ctx.fillStyle = fullGrad;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    const topGrad = ctx.createLinearGradient(0, 0, 0, H * 0.42);
+    topGrad.addColorStop(0, `rgba(4, 14, 24, ${Math.min(0.92, alpha + 0.1)})`);
+    topGrad.addColorStop(1, 'rgba(4, 14, 24, 0)');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, W, H * 0.42);
+
+    const botGrad = ctx.createLinearGradient(0, H * 0.36, 0, H);
+    botGrad.addColorStop(0, 'rgba(4, 14, 24, 0)');
+    botGrad.addColorStop(0.55, `rgba(4, 14, 24, ${Math.min(0.92, alpha + 0.1)})`);
+    botGrad.addColorStop(1, 'rgba(3, 10, 20, 0.96)');
+    ctx.fillStyle = botGrad;
+    ctx.fillRect(0, H * 0.36, W, H * 0.64);
+  }
+
+  // Festive ornaments
+  if (layout === 'natal-elegan') {
+    // Subtle gold inner border + twinkling Christmas stars
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 196, 81, 0.38)';
+    ctx.lineWidth = Math.max(1.5, Math.round(2 * scale));
+    const inset = Math.round(18 * scale);
+    drawRoundedRect(ctx, inset, inset, W - inset * 2, H - inset * 2, 18 * scale);
+    ctx.stroke();
+    ctx.restore();
+
+    drawSparkleStar(ctx, W * 0.16, H * 0.22, Math.round(22 * scale), theme.accent, 0.85);
+    drawSparkleStar(ctx, W * 0.84, H * 0.24, Math.round(18 * scale), '#ffffff', 0.75);
+    drawSparkleStar(ctx, W * 0.76, H * 0.32, Math.round(12 * scale), theme.accent, 0.7);
+    drawSnowflake(ctx, W * 0.24, H * 0.31, Math.round(18 * scale), '#ffffff', 0.28);
+  } else {
+    // 'tahun-baru': golden fireworks & celebratory sparkles
+    drawFireworkBurst(ctx, W * 0.82, H * 0.23, Math.round(95 * scale), theme.accent, 0.55);
+    drawFireworkBurst(ctx, W * 0.2, H * 0.27, Math.round(62 * scale), '#fde68a', 0.42);
+    drawSparkleStar(ctx, W * 0.52, H * 0.19, Math.round(14 * scale), '#ffffff', 0.75);
+    drawSparkleStar(ctx, W * 0.7, H * 0.33, Math.round(16 * scale), theme.accent, 0.8);
+  }
+
+  if (poster.showHeader) {
+    drawFloatingMasthead(ctx, W, scale, font, theme.accent, brandKit, villageLogoImg, regencyLogoImg);
+  }
+
+  // Greeting text block
+  const padX = Math.round(52 * scale);
+  const footerAreaH = poster.showFooter ? Math.round(104 * scale) : Math.round(44 * scale);
+  const ruleGap = isCarouselBodySlide ? 0 : Math.round(24 * scale);
+  const textX = padX + ruleGap;
+  const contentW = W - padX * 2 - ruleGap;
+
+  const titleFontSize = Math.round((isLandscape ? 46 : isCarouselBodySlide ? 54 : 58) * scale);
+  const subFontSize = Math.round((isLandscape ? 24 : isCarouselBodySlide ? 32 : 30) * scale);
+
+  ctx.font = `800 ${titleFontSize}px "${font}", sans-serif`;
+  const titleLines = wrapText(
+    ctx,
+    poster.title || (layout === 'tahun-baru' ? 'Selamat Tahun Baru' : 'Selamat Hari Raya Natal'),
+    contentW
+  ).slice(0, 4);
+  ctx.font = `500 ${subFontSize}px "${font}", sans-serif`;
+  const subLines = wrapText(ctx, poster.subtitle || '', contentW).slice(0, isCarouselBodySlide ? 6 : 3);
+
+  const titleLineH = Math.round(titleFontSize * 1.16);
+  const subLineH = Math.round(subFontSize * 1.4);
+  const badgeH = Math.round(42 * scale);
+  const headlineH = titleLines.length * titleLineH;
+  const deckH = subLines.length > 0 ? Math.round(20 * scale) + subLines.length * subLineH : 0;
+  const totalH = badgeH + Math.round(20 * scale) + headlineH + deckH;
+
+  let cursorY = isCarouselBodySlide
+    ? Math.max(Math.round(170 * scale), Math.round((H - footerAreaH - totalH) * 0.56))
+    : H - footerAreaH - totalH - Math.round(28 * scale);
+
+  if (!isCarouselBodySlide) {
+    const kickerText = (poster.badgeText || (layout === 'tahun-baru' ? 'TAHUN BARU' : 'SELAMAT NATAL')).toUpperCase();
+    ctx.font = `800 ${Math.round(20 * scale)}px "${font}", sans-serif`;
+    const bw = ctx.measureText(kickerText).width + Math.round(32 * scale);
+    ctx.fillStyle = theme.accent;
+    drawRoundedRect(ctx, padX, cursorY, bw, badgeH, 7 * scale);
+    ctx.fill();
+    ctx.fillStyle = theme.badgeTextColor;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(kickerText, padX + Math.round(16 * scale), cursorY + badgeH / 2 + 1);
+
+    if (poster.dateLabel) {
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = `700 ${Math.round(19 * scale)}px "${font}", sans-serif`;
+      ctx.fillText(poster.dateLabel.toUpperCase(), padX + bw + Math.round(18 * scale), cursorY + badgeH / 2 + 1);
+    }
+    cursorY += badgeH + Math.round(18 * scale);
+  }
+
+  if (titleLines.length > 0) {
+    if (!isCarouselBodySlide) {
+      const barTop = cursorY + Math.round(titleFontSize * 0.13);
+      const barH = (titleLines.length - 1) * titleLineH + Math.round(titleFontSize * 0.74);
+      ctx.fillStyle = theme.accent;
+      drawRoundedRect(ctx, padX, barTop, Math.round(6 * scale), Math.max(Math.round(20 * scale), barH), 3 * scale);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 14 * scale;
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'top';
+    ctx.font = `800 ${titleFontSize}px "${font}", sans-serif`;
+    for (const line of titleLines) {
+      ctx.fillText(line, textX, cursorY);
+      cursorY += titleLineH;
+    }
+    ctx.restore();
+  }
+
+  if (subLines.length > 0) {
+    cursorY += Math.round(14 * scale);
+    ctx.fillStyle = 'rgba(254, 249, 231, 0.92)';
+    ctx.textBaseline = 'top';
+    ctx.font = `500 ${subFontSize}px "${font}", sans-serif`;
+    for (const line of subLines) {
+      ctx.fillText(line, textX, cursorY);
+      cursorY += subLineH;
+    }
+  }
+
+  if (poster.showFooter) {
+    const dividerY = H - Math.round(82 * scale);
+    ctx.fillStyle = 'rgba(245, 196, 81, 0.28)';
+    ctx.fillRect(padX, dividerY, W - padX * 2, Math.max(1, Math.round(1.5 * scale)));
+    drawPemdesMinimalIcons(
+      ctx,
+      padX,
+      H - Math.round(42 * scale),
+      W - padX,
+      scale,
+      brandKit.websiteUrl || 'www.tobadak.desa.id',
+      brandKit.socialHandle || 'Pemdes Tobadak',
+      font,
+      theme.accent,
+      theme.footerBg,
+      Boolean(carouselMeta?.showSlideNumber)
+    );
+  }
+  drawCarouselSlideBadge(
+    ctx,
+    scale,
+    font,
+    theme.accent,
+    poster.showFooter ? H - Math.round(42 * scale) : H - Math.round(30 * scale),
+    W - padX,
+    carouselMeta
+  );
+}
+
+function renderGaleriKegiatan(params: {
+  ctx: CanvasRenderingContext2D;
+  W: number;
+  H: number;
+  scale: number;
+  isLandscape: boolean;
+  font: string;
+  primary: string;
+  secondary: string;
+  accent: string;
+  poster: PosterState;
+  brandKit: BrandKit;
+  photoImg: HTMLImageElement | null;
+  villageLogoImg: HTMLImageElement | null;
+  regencyLogoImg: HTMLImageElement | null;
+  photoAdjust: PhotoAdjust;
+  carouselMeta?: CarouselRenderMeta;
+}) {
+  const {
+    ctx,
+    W,
+    H,
+    scale,
+    isLandscape,
+    font,
+    primary,
+    secondary,
+    accent,
+    poster,
+    brandKit,
+    photoImg,
+    villageLogoImg,
+    regencyLogoImg,
+    photoAdjust,
+    carouselMeta,
+  } = params;
+
+  const isPhotoOnlySlide = Boolean(
+    carouselMeta && carouselMeta.total > 1 && carouselMeta.current > 1
+  );
+  const footerH = poster.showFooter ? Math.round(104 * scale) : 0;
+
+  // Slide 2+: Foto kegiatan saja dengan tema header & footer Pemdes yang sama (tanpa teks judul/subjudul)
+  if (photoImg) {
+    drawCoverImage(ctx, photoImg, 0, 0, W, H, photoAdjust);
+  } else {
+    drawJournalisticBackdrop(ctx, W, H, primary, secondary);
+  }
+
+  const rgb = hexToRgb(primary);
+  const secRgb = hexToRgb(secondary);
+  const alpha = Math.max(0.35, Math.min(0.95, poster.overlayOpacity));
+
+  if (poster.showHeader) {
+    const topGrad = ctx.createLinearGradient(0, 0, 0, H * 0.32);
+    topGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${Math.min(0.92, alpha + 0.1)})`);
+    topGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, W, H * 0.32);
+    drawFloatingMasthead(ctx, W, scale, font, accent, brandKit, villageLogoImg, regencyLogoImg);
+  }
+
+  if (poster.showFooter) {
+    const botGrad = ctx.createLinearGradient(0, H - Math.round(160 * scale), 0, H);
+    botGrad.addColorStop(0, `rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0)`);
+    botGrad.addColorStop(1, `rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.92)`);
+    ctx.fillStyle = botGrad;
+    ctx.fillRect(0, H - Math.round(160 * scale), W, Math.round(160 * scale));
+
+    const padX = Math.round(52 * scale);
+    const dividerY = H - Math.round(82 * scale);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(padX, dividerY, W - padX * 2, Math.max(1, Math.round(1.5 * scale)));
+
+    drawPemdesMinimalIcons(
+      ctx,
+      padX,
+      H - Math.round(42 * scale),
+      W - padX,
+      scale,
+      brandKit.websiteUrl || 'www.tobadak.desa.id',
+      brandKit.socialHandle || 'Pemdes Tobadak',
+      font,
+      accent,
+      secondary,
+      Boolean(carouselMeta?.showSlideNumber)
+    );
+  }
+
+  if (isPhotoOnlySlide) {
+    drawCarouselSlideBadge(
+      ctx,
+      scale,
+      font,
+      accent,
+      poster.showFooter ? H - Math.round(42 * scale) : H - Math.round(30 * scale),
+      W - Math.round(52 * scale),
+      carouselMeta
+    );
+  }
+  void footerH;
+  void isLandscape;
+}
+
 export async function renderPosterToCanvas(
   canvas: HTMLCanvasElement,
   poster: PosterState,
@@ -472,6 +1164,48 @@ export async function renderPosterToCanvas(
     zoom: poster.photoZoom ?? 1,
   };
 
+  if (layout === 'galeri-kegiatan' && carouselMeta && carouselMeta.total > 1 && carouselMeta.current > 1) {
+    renderGaleriKegiatan({
+      ctx,
+      W,
+      H,
+      scale,
+      isLandscape,
+      font,
+      primary,
+      secondary,
+      accent,
+      poster,
+      brandKit,
+      photoImg,
+      villageLogoImg,
+      regencyLogoImg,
+      photoAdjust,
+      carouselMeta,
+    });
+    return;
+  }
+
+  if (layout === 'natal-elegan' || layout === 'natal-hangat' || layout === 'tahun-baru') {
+    renderFestiveTemplate({
+      ctx,
+      layout,
+      W,
+      H,
+      scale,
+      isLandscape,
+      font,
+      poster,
+      brandKit,
+      photoImg,
+      villageLogoImg,
+      regencyLogoImg,
+      photoAdjust,
+      carouselMeta,
+    });
+    return;
+  }
+
   const isCarouselBodySlide = Boolean(
     carouselMeta && carouselMeta.total > 1 && carouselMeta.current > 1
   );
@@ -479,7 +1213,7 @@ export async function renderPosterToCanvas(
   // ============================================================================
   // SPECIAL LAYOUT: PEMDES OVERLAY (Top Journalistic Newsroom + Desa Tobadak Style)
   // ============================================================================
-  if (layout === 'pemdes-overlay') {
+  if (layout === 'pemdes-overlay' || layout === 'galeri-kegiatan') {
     if (photoImg) {
       drawCoverImage(ctx, photoImg, 0, 0, W, H, photoAdjust);
     } else {
@@ -641,26 +1375,27 @@ export async function renderPosterToCanvas(
       ctx.textBaseline = 'middle';
       ctx.fillText(kickerText, padX + Math.round(16 * scale), cursorY + badgeH / 2 + 1);
 
-      const dateline = poster.dateLabel
-        ? `DESA TOBADAK  •  ${poster.dateLabel.toUpperCase()}`
-        : 'DESA TOBADAK';
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.font = `700 ${Math.round(19 * scale)}px "${font}", sans-serif`;
-      ctx.fillText(dateline, padX + bw + Math.round(18 * scale), cursorY + badgeH / 2 + 1);
+      if (poster.dateLabel) {
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.font = `700 ${Math.round(19 * scale)}px "${font}", sans-serif`;
+        ctx.fillText(poster.dateLabel.toUpperCase(), padX + bw + Math.round(18 * scale), cursorY + badgeH / 2 + 1);
+      }
 
       cursorY += badgeH + Math.round(18 * scale);
     }
 
-    // Editorial Vertical Gold Bar alongside Headline (on Cover Slide 1)
+    // Editorial Vertical Gold Bar alongside Headline (aligned to cap-height & baseline)
     if (titleLines.length > 0) {
       if (!isCarouselBodySlide) {
+        const barTop = cursorY + Math.round(titleFontSize * 0.13);
+        const barH = (titleLines.length - 1) * titleLineH + Math.round(titleFontSize * 0.74);
         ctx.fillStyle = accent;
         drawRoundedRect(
           ctx,
           padX,
-          cursorY + Math.round(4 * scale),
+          barTop,
           Math.round(6 * scale),
-          headlineH - Math.round(10 * scale),
+          Math.max(Math.round(20 * scale), barH),
           3 * scale
         );
         ctx.fill();
@@ -746,7 +1481,7 @@ export async function renderPosterToCanvas(
   const contentH = H - headerH - footerH;
 
   // 2. Photo / Main Visual Area by layout
-  if (layout === 'full-bleed' || layout === 'banner-official') {
+  if (layout === 'full-bleed') {
     if (photoImg) {
       drawCoverImage(ctx, photoImg, 0, 0, W, H, photoAdjust);
     } else {
@@ -765,6 +1500,32 @@ export async function renderPosterToCanvas(
     grad.addColorStop(1, `rgba(15, 23, 42, ${Math.min(0.96, alpha + 0.12)})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
+  } else if (layout === 'banner-official') {
+    // Official announcement: backdrop + framed translucent notice card in lower/center area
+    if (photoImg) {
+      drawCoverImage(ctx, photoImg, 0, 0, W, H, photoAdjust);
+      ctx.fillStyle = `rgba(15, 23, 42, ${Math.max(0.35, poster.overlayOpacity * 0.65)})`;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const grad = ctx.createLinearGradient(0, contentTop, W, H);
+      grad.addColorStop(0, secondary);
+      grad.addColorStop(1, primary);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, contentTop, W, contentH);
+    }
+
+    const cardPad = Math.round(36 * scale);
+    const cardTop = isLandscape ? contentTop + Math.round(28 * scale) : contentTop + Math.round(contentH * 0.36);
+    const cardH = H - footerH - cardTop - Math.round(24 * scale);
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    drawRoundedRect(ctx, cardPad, cardTop, W - cardPad * 2, cardH, 20 * scale);
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = Math.max(2, Math.round(3 * scale));
+    drawRoundedRect(ctx, cardPad, cardTop, W - cardPad * 2, cardH, 20 * scale);
+    ctx.stroke();
+    ctx.restore();
   } else if (layout === 'split-frame') {
     ctx.fillStyle = primary;
     ctx.fillRect(0, contentTop, W, contentH);
@@ -812,8 +1573,8 @@ export async function renderPosterToCanvas(
       ctx.fill();
     }
   } else {
-    // Default: photo-top
-    const photoH = isLandscape ? contentH : Math.round(contentH * 0.6);
+    // Default: photo-top (clean split between top photo and crisp solid bottom news panel)
+    const photoH = isLandscape ? Math.round(contentH * 0.5) : Math.round(contentH * 0.54);
     if (photoImg) {
       drawCoverImage(ctx, photoImg, 0, contentTop, W, photoH, photoAdjust);
     } else {
@@ -824,12 +1585,10 @@ export async function renderPosterToCanvas(
       ctx.fillRect(0, contentTop, W, photoH);
     }
 
-    const grad = ctx.createLinearGradient(0, contentTop + photoH * 0.45, 0, contentTop + contentH);
-    grad.addColorStop(0, 'rgba(15, 23, 42, 0)');
-    grad.addColorStop(0.55, `rgba(15, 23, 42, ${poster.overlayOpacity})`);
-    grad.addColorStop(1, secondary);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, contentTop, W, contentH);
+    ctx.fillStyle = secondary;
+    ctx.fillRect(0, contentTop + photoH, W, contentH - photoH);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, contentTop + photoH, W, Math.round(5 * scale));
   }
 
   // 3. Header Branding Bar

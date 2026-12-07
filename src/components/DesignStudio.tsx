@@ -19,6 +19,8 @@ import {
   ChevronRight,
   FileArchive,
   Loader2,
+  FolderOpen,
+  CalendarHeart,
 } from 'lucide-react';
 import {
   BrandKit,
@@ -86,6 +88,19 @@ export const DesignStudio: React.FC<Props> = ({
   const localCanvasRef = useRef<HTMLCanvasElement>(null);
   const activeCanvasRef = canvasRef || localCanvasRef;
   const [zipBusy, setZipBusy] = useState(false);
+  const isHolidayTemplate = (tpl: MasterTemplate) =>
+    tpl.category === 'Ucapan' ||
+    tpl.layout === 'natal-elegan' ||
+    tpl.layout === 'natal-hangat' ||
+    tpl.layout === 'tahun-baru';
+
+  const masterTemplates = templates.filter((t) => !isHolidayTemplate(t));
+  const holidayTemplates = templates.filter(isHolidayTemplate);
+
+  const [templateDir, setTemplateDir] = useState<'master' | 'ucapan'>(() => {
+    const active = templates.find((t) => t.id === poster.templateId);
+    return active && isHolidayTemplate(active) ? 'ucapan' : 'master';
+  });
   const dragStateRef = useRef<{
     dragging: boolean;
     startX: number;
@@ -168,6 +183,12 @@ export const DesignStudio: React.FC<Props> = ({
 
   const currentTemplate =
     templates.find((t) => t.id === displayPoster.templateId) || templates[0];
+
+  useEffect(() => {
+    if (currentTemplate) {
+      setTemplateDir(isHolidayTemplate(currentTemplate) ? 'ucapan' : 'master');
+    }
+  }, [currentTemplate?.id]);
 
   useEffect(() => {
     const canvas = activeCanvasRef.current;
@@ -264,6 +285,23 @@ export const DesignStudio: React.FC<Props> = ({
   };
 
   const handleTemplateSelect = (tpl: MasterTemplate) => {
+    if (designMode === 'carousel' && tpl.layout === 'galeri-kegiatan') {
+      onChangePoster({
+        ...poster,
+        showHeader: tpl.showHeader,
+        showFooter: tpl.showFooter,
+        showWatermark: tpl.showWatermark,
+      });
+      onChangeCarousel({
+        ...carousel,
+        slides: carousel.slides.map((s, idx) => ({
+          ...s,
+          templateId: tpl.id,
+          badgeText: idx === 0 ? tpl.badgeText || s.badgeText : s.badgeText,
+        })),
+      });
+      return;
+    }
     updateContent({
       templateId: tpl.id,
       badgeText: tpl.badgeText || displayPoster.badgeText,
@@ -650,14 +688,50 @@ export const DesignStudio: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Master Template Selector */}
-        <div>
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-            <LayoutTemplate className="h-3.5 w-3.5 text-emerald-400" />
-            Template Desain Master
-          </label>
+        {/* Template Directory Selector: Template Master vs Ucapan Hari Raya */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+              <LayoutTemplate className="h-3.5 w-3.5 text-emerald-400" />
+              Direktori Template Desain
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-1">
+            <button
+              type="button"
+              onClick={() => setTemplateDir('master')}
+              className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                templateDir === 'master'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>Template Master</span>
+              <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px]">
+                {masterTemplates.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTemplateDir('ucapan')}
+              className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                templateDir === 'ucapan'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <CalendarHeart className="h-3.5 w-3.5" />
+              <span>Ucapan Hari Raya</span>
+              <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px]">
+                {holidayTemplates.length}
+              </span>
+            </button>
+          </div>
+
           <div className="grid grid-cols-2 gap-2">
-            {templates.map((tpl) => (
+            {(templateDir === 'ucapan' ? holidayTemplates : masterTemplates).map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
@@ -686,10 +760,22 @@ export const DesignStudio: React.FC<Props> = ({
             </div>
             {designMode === 'carousel' && (
               <span className="text-[10px] text-emerald-400">
-                Isi teks berbeda tiap slide
+                {currentTemplate?.layout === 'galeri-kegiatan' && safeSlideIdx > 0
+                  ? 'Slide 2+ hanya menampilkan foto'
+                  : 'Isi teks berbeda tiap slide'}
               </span>
             )}
           </div>
+
+          {designMode === 'carousel' &&
+            currentTemplate?.layout === 'galeri-kegiatan' &&
+            safeSlideIdx > 0 && (
+              <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-300">
+                Template <strong>Galeri Kegiatan</strong> hanya menampilkan keterangan teks di{' '}
+                <strong>Slide 1</strong>. Slide {safeSlideIdx + 1} otomatis menampilkan{' '}
+                <strong>foto kegiatan saja</strong> (dengan header &amp; footer Pemdes).
+              </div>
+            )}
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>

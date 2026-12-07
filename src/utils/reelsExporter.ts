@@ -276,19 +276,23 @@ export async function exportReelsToMp4(
 
     // Subtitle & Headline card
     const padX = 68;
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.roundRect(padX, 1340, 12, 240, 6);
-    ctx.fill();
-
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'top';
     ctx.font = `800 58px "${font}", sans-serif`;
     const hLines = wrapText(ctx, item.slide.headline || '', REELS_W - padX * 2 - 36).slice(0, 3);
     let ty = 1320;
+    const hLineH = 70;
+    const barTop = ty + Math.round(58 * 0.13);
+    const barH = (Math.max(1, hLines.length) - 1) * hLineH + Math.round(58 * 0.74);
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.roundRect(padX, barTop, 10, barH, 5);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
     for (const line of hLines) {
       ctx.fillText(line, padX + 32, ty);
-      ty += 70;
+      ty += hLineH;
     }
 
     ty += 16;
