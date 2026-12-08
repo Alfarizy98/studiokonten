@@ -11,7 +11,7 @@ import {
   authFetch,
   clearAuthToken,
   safeParseJson,
-  saveAuthToken,
+  setAuthToken,
   verifySessionUser,
 } from './auth.js';
 import {
@@ -28,6 +28,28 @@ import {
   downloadZipPackage,
 } from './downloadPackage.js';
 import { escapeHtml, renderBrandKitModal, renderSettingsModal } from './modals.js';
+
+const cls = {
+  card: 'rounded-2xl border border-[#dadff1] border-t-4 border-t-[#0088cc] bg-white p-5 shadow-sm',
+  cardHeader: 'mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3',
+  eyebrow: 'block text-[11px] font-bold uppercase tracking-wider text-[#0088cc]',
+  title: 'text-lg font-extrabold text-[#093b6e]',
+  label: 'mb-1 block text-[11px] font-bold text-slate-600',
+  input: 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#1d2649] shadow-inner focus:border-[#0088cc] focus:outline-none focus:ring-2 focus:ring-[#0088cc]/20',
+  btnPrimary: 'inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0088cc] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0099e6]',
+  btnGold: 'inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#ffc91b] px-3.5 py-2 text-xs font-extrabold text-[#093b6e] shadow-sm transition hover:brightness-105',
+  btnOutline: 'inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-[#f8fafd] px-3 py-1.5 text-xs font-semibold text-[#1d2649] transition hover:border-[#0088cc] hover:text-[#093b6e]',
+  btnDanger: 'inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-rose-500',
+  subBox: 'rounded-xl border border-[#dadff1] bg-[#f8fafd] p-3.5',
+};
+
+function optionCardCls(active) {
+  return `w-full rounded-xl border p-3 text-left transition ${
+    active
+      ? 'border-[#0088cc] bg-[#edeff8] ring-1 ring-[#0088cc]/30'
+      : 'border-[#dadff1] bg-[#f8fafd] hover:border-[#919fd4]'
+  }`;
+}
 
 function getOrCreateSessionId() {
   const existing = sessionStorage.getItem('studio_session_id');
@@ -149,19 +171,18 @@ const state = {
   authBusy: false,
 
   sessionId: getOrCreateSessionId(),
-  step: 'source', // 'source' | 'design' | 'export'
-  contentGoal: 'paket', // 'poster' | 'carousel' | 'reels' | 'paket'
-  designMode: 'single', // 'single' | 'carousel' | 'reels'
-  templateDir: 'master', // 'master' | 'ucapan'
+  step: 'source',
+  contentGoal: 'paket',
+  designMode: 'single',
+  templateDir: 'master',
 
   brandKit: structuredClone(INITIAL_BRAND_KIT),
   settings: structuredClone(INITIAL_SETTINGS),
   templates: structuredClone(DEFAULT_TEMPLATES_FALLBACK),
-  openModal: null, // null | 'brand' | 'settings'
+  openModal: null,
   pendingBrandLogos: { regencyLogo: '', villageLogo: '' },
 
-  // Step 1 state
-  sourceTab: 'crawl', // 'crawl' | 'manual' | 'ucapan'
+  sourceTab: 'crawl',
   crawling: false,
   crawlMethod: '',
   crawlError: '',
@@ -178,7 +199,6 @@ const state = {
   aiContent: null,
   copiedKey: null,
 
-  // Step 2 & 3 state
   poster: createInitialPoster(INITIAL_BRAND_KIT, INITIAL_SETTINGS),
   carousel: createInitialCarousel(INITIAL_BRAND_KIT),
   reels: createInitialReels(),
@@ -230,33 +250,13 @@ function getCurrentTemplate() {
 
 function updateDesignContent(patch) {
   if (state.designMode === 'carousel') {
-    const globalKeys = [
-      'platform',
-      'fontFamily',
-      'primaryColor',
-      'accentColor',
-      'overlayOpacity',
-      'showHeader',
-      'showFooter',
-      'showWatermark',
-    ];
+    const globalKeys = ['platform', 'fontFamily', 'primaryColor', 'accentColor', 'overlayOpacity', 'showHeader', 'showFooter', 'showWatermark'];
     for (const k of globalKeys) {
       if (k in patch) state.poster[k] = patch[k];
     }
-    const idx = getSafeSlideIdx();
-    const slide = state.carousel.slides[idx];
+    const slide = state.carousel.slides[getSafeSlideIdx()];
     if (slide) {
-      const slideKeys = [
-        'templateId',
-        'badgeText',
-        'title',
-        'subtitle',
-        'dateLabel',
-        'photoUrl',
-        'photoOffsetX',
-        'photoOffsetY',
-        'photoZoom',
-      ];
+      const slideKeys = ['templateId', 'badgeText', 'title', 'subtitle', 'dateLabel', 'photoUrl', 'photoOffsetX', 'photoOffsetY', 'photoZoom'];
       for (const k of slideKeys) {
         if (k in patch) slide[k] = patch[k];
       }
@@ -273,11 +273,7 @@ async function drawDesignCanvas(targetCanvas = null) {
   const tpl = getCurrentTemplate();
   const meta =
     state.designMode === 'carousel'
-      ? {
-          current: getSafeSlideIdx() + 1,
-          total: state.carousel.slides.length,
-          showSlideNumber: state.carousel.showSlideNumber,
-        }
+      ? { current: getSafeSlideIdx() + 1, total: state.carousel.slides.length, showSlideNumber: state.carousel.showSlideNumber }
       : undefined;
   await renderPosterToCanvas(canvas, dp, state.brandKit, tpl, meta);
   if (canvas !== offscreenCanvas) {
@@ -370,57 +366,57 @@ function clearSession(auto = false) {
 }
 
 // ============================================================================
-// VIEW TEMPLATES
+// VIEW TEMPLATES (Tailwind CSS)
 // ============================================================================
 function renderLoginView() {
   return `
-    <div class="login-page">
-      <div class="login-card">
-        <div class="brand-row" style="margin-bottom:18px">
-          <div class="brand-badge">★</div>
+    <div class="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#093b6e] to-[#052240] p-5">
+      <div class="w-full max-w-md rounded-2xl border-t-4 border-t-[#ffc91b] bg-white p-7 shadow-2xl">
+        <div class="mb-5 flex items-center gap-3">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ffc91b] text-lg font-extrabold text-[#093b6e] shadow">★</div>
           <div>
-            <h1 style="margin:0;font-size:18px;font-weight:800;color:var(--navy)">Studio Konten Desa Tobadak</h1>
-            <p style="margin:2px 0 0;font-size:12px;color:var(--muted)">Masuk untuk mulai produksi konten media sosial desa</p>
+            <h1 class="text-lg font-extrabold text-[#093b6e]">Studio Konten Desa Tobadak</h1>
+            <p class="text-xs text-slate-500">Masuk untuk mulai produksi konten media sosial desa</p>
           </div>
         </div>
 
-        <div class="tab-group" style="width:100%;margin-bottom:16px">
-          <button type="button" class="tab-btn ${state.authMode === 'login' ? 'active' : ''}" style="flex:1" data-action="auth-mode" data-mode="login">Masuk</button>
-          <button type="button" class="tab-btn ${state.authMode === 'register' ? 'active' : ''}" style="flex:1" data-action="auth-mode" data-mode="register">Daftar Operator</button>
+        <div class="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+          <button type="button" class="rounded-lg py-2 text-xs font-bold transition ${state.authMode === 'login' ? 'bg-[#0088cc] text-white shadow' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="auth-mode" data-mode="login">Masuk</button>
+          <button type="button" class="rounded-lg py-2 text-xs font-bold transition ${state.authMode === 'register' ? 'bg-[#0088cc] text-white shadow' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="auth-mode" data-mode="register">Daftar Operator</button>
         </div>
 
-        ${state.authError ? `<div class="error-banner" style="margin-bottom:12px">${escapeHtml(state.authError)}</div>` : ''}
+        ${state.authError ? `<div class="mb-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">${escapeHtml(state.authError)}</div>` : ''}
 
-        <form id="auth-form" class="stack-sm">
+        <form id="auth-form" class="space-y-3">
           ${
             state.authMode === 'register'
               ? `
-            <div class="field">
-              <label>Nama Lengkap</label>
-              <input class="input" name="name" placeholder="Nama operator desa" required />
+            <div>
+              <label class="${cls.label}">Nama Lengkap</label>
+              <input class="${cls.input}" name="name" placeholder="Nama operator desa" required />
             </div>
-            <div class="field">
-              <label>Username</label>
-              <input class="input" name="username" placeholder="operator_tobadak" required />
+            <div>
+              <label class="${cls.label}">Username</label>
+              <input class="${cls.input}" name="username" placeholder="operator_tobadak" required />
             </div>
-            <div class="field">
-              <label>Email</label>
-              <input class="input" type="email" name="email" placeholder="admin@tobadak.desa.id" required />
+            <div>
+              <label class="${cls.label}">Email</label>
+              <input class="${cls.input}" type="email" name="email" placeholder="admin@tobadak.desa.id" required />
             </div>
           `
               : `
-            <div class="field">
-              <label>Username atau Email</label>
-              <input class="input" name="identifier" placeholder="admin atau email" required />
+            <div>
+              <label class="${cls.label}">Username atau Email</label>
+              <input class="${cls.input}" name="identifier" placeholder="admin atau email" required />
             </div>
           `
           }
-          <div class="field">
-            <label>Password</label>
-            <input class="input" type="password" name="password" placeholder="••••••••" required />
+          <div>
+            <label class="${cls.label}">Password</label>
+            <input class="${cls.input}" type="password" name="password" placeholder="••••••••" required />
           </div>
-          <button type="submit" class="btn btn-primary" style="width:100%;padding:10px" ${state.authBusy ? 'disabled' : ''}>
-            ${state.authBusy ? 'Memproses...' : state.authMode === 'login' ? 'Masuk ke Studio' : 'Daftar & Masuk'}
+          <button type="submit" class="w-full rounded-xl bg-[#0088cc] py-2.5 text-xs font-bold text-white shadow transition hover:bg-[#0099e6]" ${state.authBusy ? 'disabled' : ''}>
+            ${state.authBusy ? 'Memproses...' : state.authMode === 'login' ? 'Masuk ke Studio' : 'Daftar &amp; Masuk'}
           </button>
         </form>
       </div>
@@ -452,22 +448,22 @@ function renderStep1Source() {
     : [];
 
   return `
-    <div class="stack">
-      <div class="card">
-        <div class="card-header">
+    <div class="space-y-6">
+      <div class="${cls.card}">
+        <div class="${cls.cardHeader}">
           <div>
-            <span class="eyebrow">Langkah 1</span>
-            <h2 class="card-title">Pilih Jenis Konten</h2>
+            <span class="${cls.eyebrow}">Langkah 1</span>
+            <h2 class="${cls.title}">Pilih Jenis Konten</h2>
           </div>
-          <span style="font-size:11px;color:var(--muted)">Sesi Sementara • Tidak Disimpan ke DB</span>
+          <span class="rounded-full border border-[#dadff1] bg-[#f8fafd] px-3 py-1 text-[11px] font-semibold text-slate-600">Sesi Sementara • Tidak Disimpan ke DB</span>
         </div>
-        <div class="grid-4">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           ${goals
             .map(
               (g) => `
-            <button type="button" class="option-card ${state.contentGoal === g.id ? 'active' : ''}" data-action="set-goal" data-goal="${g.id}">
-              <div class="option-title">${g.title}</div>
-              <div class="option-desc">${g.desc}</div>
+            <button type="button" class="${optionCardCls(state.contentGoal === g.id)}" data-action="set-goal" data-goal="${g.id}">
+              <div class="text-sm font-bold text-[#093b6e]">${g.title}</div>
+              <div class="mt-1 text-xs text-slate-500">${g.desc}</div>
             </button>
           `
             )
@@ -475,48 +471,48 @@ function renderStep1Source() {
         </div>
       </div>
 
-      <div class="grid-2">
-        <div class="card stack-sm">
-          <div class="card-header">
+      <div class="grid gap-6 lg:grid-cols-12">
+        <div class="${cls.card} space-y-4 lg:col-span-6">
+          <div class="${cls.cardHeader}">
             <div>
-              <span class="eyebrow">Langkah 2</span>
-              <h2 class="card-title">Sumber Konten</h2>
+              <span class="${cls.eyebrow}">Langkah 2</span>
+              <h2 class="${cls.title}">Sumber Konten</h2>
             </div>
-            <div class="tab-group">
-              <button type="button" class="tab-btn ${state.sourceTab === 'crawl' ? 'active' : ''}" data-action="source-tab" data-tab="crawl">Radar Berita</button>
-              <button type="button" class="tab-btn ${state.sourceTab === 'manual' ? 'active' : ''}" data-action="source-tab" data-tab="manual">Input Manual</button>
-              <button type="button" class="tab-btn ${state.sourceTab === 'ucapan' ? 'active' : ''}" data-action="source-tab" data-tab="ucapan">Ucapan / Hari Besar</button>
+            <div class="inline-flex rounded-xl border border-[#dadff1] bg-[#f8fafd] p-1">
+              <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-bold transition ${state.sourceTab === 'crawl' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="source-tab" data-tab="crawl">Radar Berita</button>
+              <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-bold transition ${state.sourceTab === 'manual' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="source-tab" data-tab="manual">Input Manual</button>
+              <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-bold transition ${state.sourceTab === 'ucapan' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="source-tab" data-tab="ucapan">Ucapan / Hari Besar</button>
             </div>
           </div>
 
           ${
             state.sourceTab === 'crawl'
               ? `
-            <div class="sub-box row-between">
+            <div class="${cls.subBox} flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div style="font-size:11px;color:var(--muted)">Sumber Website Desa Otomatis</div>
-                <div style="font-size:13px;font-weight:800;color:var(--navy)">${escapeHtml(targetCrawlUrl.replace(/^https?:\/\//, ''))}</div>
+                <div class="text-[11px] font-semibold text-slate-500">Sumber Website Desa Otomatis</div>
+                <div class="text-sm font-extrabold text-[#093b6e]">${escapeHtml(targetCrawlUrl.replace(/^https?:\/\//, ''))}</div>
               </div>
-              <button type="button" class="btn btn-primary" data-action="run-radar" ${state.crawling ? 'disabled' : ''}>
+              <button type="button" class="${cls.btnPrimary}" data-action="run-radar" ${state.crawling ? 'disabled' : ''}>
                 ${state.crawling ? 'Menjalankan Radar...' : 'Jalankan Radar'}
               </button>
             </div>
 
-            <div class="row-between" style="font-size:11px;color:var(--muted)">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span>Mendukung WordPress REST API, RSS Feed, &amp; HTML Artikel.</span>
-              <button type="button" class="btn btn-outline btn-sm" data-action="load-sample">Muat Contoh Artikel</button>
+              <button type="button" class="${cls.btnOutline}" data-action="load-sample">Muat Contoh Artikel</button>
             </div>
 
-            ${state.crawlError ? `<div class="error-banner">${escapeHtml(state.crawlError)}</div>` : ''}
-            ${state.crawlMethod ? `<div style="font-size:11px;color:var(--success);font-weight:700">Sumber: ${escapeHtml(state.crawlMethod)} (${state.crawledArticles.length} artikel)</div>` : ''}
+            ${state.crawlError ? `<div class="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700">${escapeHtml(state.crawlError)}</div>` : ''}
+            ${state.crawlMethod ? `<div class="text-xs font-bold text-emerald-700">Sumber: ${escapeHtml(state.crawlMethod)} (${state.crawledArticles.length} artikel)</div>` : ''}
 
-            <div class="article-list">
+            <div class="max-h-64 space-y-2 overflow-y-auto pr-1">
               ${state.crawledArticles
                 .map(
                   (art) => `
-                <button type="button" class="option-card ${state.selectedArticle?.id === art.id ? 'active' : ''}" data-action="pick-article" data-id="${escapeHtml(art.id)}">
-                  <div class="option-title">${escapeHtml(art.title)}</div>
-                  <div class="option-desc">${escapeHtml(art.date || '')} • ${escapeHtml((art.excerpt || '').slice(0, 110))}</div>
+                <button type="button" class="${optionCardCls(state.selectedArticle?.id === art.id)}" data-action="pick-article" data-id="${escapeHtml(art.id)}">
+                  <div class="text-xs font-bold text-[#093b6e]">${escapeHtml(art.title)}</div>
+                  <div class="mt-1 text-[11px] text-slate-500">${escapeHtml(art.date || '')} • ${escapeHtml((art.excerpt || '').slice(0, 110))}</div>
                 </button>
               `
                 )
@@ -529,36 +525,36 @@ function renderStep1Source() {
           ${
             state.sourceTab === 'ucapan'
               ? `
-            <div class="stack-sm">
-              <div class="row">
+            <div class="space-y-3">
+              <div class="flex flex-wrap gap-1.5">
                 ${COMMEMORATIVE_PRESETS.map(
                   (p, i) => `
-                  <button type="button" class="btn btn-outline btn-sm" data-action="pick-preset" data-idx="${i}">${escapeHtml(p.label)}</button>
+                  <button type="button" class="${cls.btnOutline}" data-action="pick-preset" data-idx="${i}">${escapeHtml(p.label)}</button>
                 `
                 ).join('')}
               </div>
-              <div class="field">
-                <label>Nama Tokoh / Pengucap</label>
-                <input class="input" id="src-leader" value="${escapeHtml(state.leaderName)}" />
+              <div>
+                <label class="${cls.label}">Nama Tokoh / Pengucap</label>
+                <input class="${cls.input}" id="src-leader" value="${escapeHtml(state.leaderName)}" />
               </div>
             </div>
           `
               : ''
           }
 
-          <div class="field">
-            <label>${state.sourceTab === 'ucapan' ? 'Nama Peringatan / Hari Besar' : 'Judul Materi / Berita'}</label>
-            <input class="input" id="src-title" value="${escapeHtml(state.manualTitle)}" placeholder="Tulis judul berita atau ucapan..." />
+          <div>
+            <label class="${cls.label}">${state.sourceTab === 'ucapan' ? 'Nama Peringatan / Hari Besar' : 'Judul Materi / Berita'}</label>
+            <input class="${cls.input}" id="src-title" value="${escapeHtml(state.manualTitle)}" placeholder="Tulis judul berita atau ucapan..." />
           </div>
 
-          <div class="grid-2">
-            <div class="field">
-              <label>Tanggal</label>
-              <input type="date" class="input" id="src-date" value="${escapeHtml(state.manualDate)}" />
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="${cls.label}">Tanggal</label>
+              <input type="date" class="${cls.input}" id="src-date" value="${escapeHtml(state.manualDate)}" />
             </div>
-            <div class="field">
-              <label>Gaya Bahasa AI</label>
-              <select class="select" id="src-tone">
+            <div>
+              <label class="${cls.label}">Gaya Bahasa AI</label>
+              <select class="${cls.input}" id="src-tone">
                 <option value="informatif-ramah" ${state.tone === 'informatif-ramah' ? 'selected' : ''}>Informatif &amp; Ramah</option>
                 <option value="resmi-formal" ${state.tone === 'resmi-formal' ? 'selected' : ''}>Resmi Pemerintah</option>
                 <option value="ucapan-hangat" ${state.tone === 'ucapan-hangat' ? 'selected' : ''}>Ucapan &amp; Apresiasi</option>
@@ -567,60 +563,60 @@ function renderStep1Source() {
             </div>
           </div>
 
-          <div class="field">
-            <label>${state.sourceTab === 'ucapan' ? 'Pesan / Doa Ucapan' : 'Isi Materi / Ringkasan'}</label>
-            <textarea class="textarea" rows="4" id="src-content" placeholder="Tulis materi kegiatan atau pilih dari Radar Berita...">${escapeHtml(state.manualContent)}</textarea>
+          <div>
+            <label class="${cls.label}">${state.sourceTab === 'ucapan' ? 'Pesan / Doa Ucapan' : 'Isi Materi / Ringkasan'}</label>
+            <textarea class="${cls.input}" rows="4" id="src-content" placeholder="Tulis materi kegiatan atau pilih dari Radar Berita...">${escapeHtml(state.manualContent)}</textarea>
           </div>
 
-          <div class="row-between">
-            <label class="btn btn-outline">
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-[#f8fafd] px-3.5 py-2 text-xs font-semibold text-[#093b6e] transition hover:border-[#0088cc]">
               ${state.manualPhoto ? 'Ganti Foto Utama' : 'Upload Foto (Sementara)'}
               <input type="file" accept="image/*" id="src-photo" class="hidden" />
             </label>
-            <button type="button" class="btn btn-primary" data-action="generate-ai" ${state.generating ? 'disabled' : ''}>
+            <button type="button" class="${cls.btnPrimary} px-5 py-2.5 text-sm" data-action="generate-ai" ${state.generating ? 'disabled' : ''}>
               ${state.generating ? 'Menghasilkan...' : '✨ Generate AI'}
             </button>
           </div>
 
-          ${state.genError ? `<div class="error-banner">${escapeHtml(state.genError)}</div>` : ''}
+          ${state.genError ? `<div class="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700">${escapeHtml(state.genError)}</div>` : ''}
         </div>
 
-        <div class="card stack-sm">
-          <div class="card-header">
+        <div class="${cls.card} flex flex-col lg:col-span-6">
+          <div class="${cls.cardHeader}">
             <div>
-              <span class="eyebrow">AI Content Writer</span>
-              <h2 class="card-title">Hasil Generate Naskah &amp; Caption</h2>
+              <span class="${cls.eyebrow}">AI Content Writer</span>
+              <h2 class="${cls.title}">Hasil Generate Naskah &amp; Caption</h2>
             </div>
-            ${state.aiContent?.provider ? `<span class="btn btn-outline btn-sm">${escapeHtml(state.aiContent.provider)}</span>` : ''}
+            ${state.aiContent?.provider ? `<span class="rounded-full bg-[#e0f2fe] px-3 py-1 text-xs font-bold text-[#0369a1]">${escapeHtml(state.aiContent.provider)}</span>` : ''}
           </div>
 
           ${
             !state.aiContent
               ? `
-            <div class="sub-box" style="text-align:center;padding:40px 20px;color:var(--muted)">
-              <div style="font-weight:700;color:var(--navy);margin-bottom:6px">Belum ada konten yang di-generate</div>
-              <div style="font-size:12px">Pilih artikel dari Radar Berita atau isi materi manual di sebelah kiri, lalu klik <strong>Generate AI</strong>.</div>
+            <div class="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-[#f8fafd] p-8 text-center">
+              <div class="text-sm font-bold text-[#093b6e]">Belum ada konten yang di-generate</div>
+              <div class="mt-1 max-w-sm text-xs text-slate-500">Pilih artikel dari Radar Berita atau isi materi manual di sebelah kiri, lalu klik <strong>Generate AI</strong>.</div>
             </div>
           `
               : `
-            <div class="stack-sm">
+            <div class="space-y-3">
               ${aiFields
                 .map(
                   (f) => `
-                <div class="field">
-                  <div class="row-between" style="margin-bottom:4px">
-                    <label style="margin:0">${f.label}</label>
-                    <button type="button" class="btn btn-outline btn-sm" data-action="copy-ai" data-key="${f.key}">
+                <div>
+                  <div class="mb-1 flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-600">${f.label}</label>
+                    <button type="button" class="text-xs font-bold text-[#0088cc] hover:underline" data-action="copy-ai" data-key="${f.key}">
                       ${state.copiedKey === f.key ? '✓ Disalin' : 'Salin'}
                     </button>
                   </div>
-                  <textarea class="textarea" rows="${f.rows}" data-ai-field="${f.key}">${escapeHtml(state.aiContent[f.key] || '')}</textarea>
+                  <textarea class="${cls.input}" rows="${f.rows}" data-ai-field="${f.key}">${escapeHtml(state.aiContent[f.key] || '')}</textarea>
                 </div>
               `
                 )
                 .join('')}
-              <div style="display:flex;justify-content:flex-end;margin-top:6px">
-                <button type="button" class="btn btn-primary" data-action="go-step" data-step="design">
+              <div class="flex justify-end pt-2">
+                <button type="button" class="${cls.btnPrimary} px-5 py-2.5 text-sm" data-action="go-step" data-step="design">
                   Lanjut Edit &amp; Preview →
                 </button>
               </div>
@@ -640,15 +636,15 @@ function renderModeSwitcher() {
     { id: 'reels', title: 'Video Reels', desc: `Video MP4 (${state.reels.slides.length} slide)` },
   ];
   return `
-    <div class="field">
-      <label>Mode Desain Konten</label>
-      <div class="grid-3">
+    <div>
+      <label class="${cls.label}">Mode Desain Konten</label>
+      <div class="grid gap-2 sm:grid-cols-3">
         ${modes
           .map(
             (m) => `
-          <button type="button" class="option-card ${state.designMode === m.id ? 'active' : ''}" data-action="design-mode" data-mode="${m.id}">
-            <div class="option-title">${m.title}</div>
-            <div class="option-desc">${m.desc}</div>
+          <button type="button" class="${optionCardCls(state.designMode === m.id)}" data-action="design-mode" data-mode="${m.id}">
+            <div class="text-xs font-bold text-[#093b6e]">${m.title}</div>
+            <div class="text-[11px] text-slate-500">${m.desc}</div>
           </button>
         `
           )
@@ -661,21 +657,21 @@ function renderModeSwitcher() {
 function renderReelsEmbedded() {
   const activeSlide = state.reels.slides[state.reelsPreviewIdx] || state.reels.slides[0];
   return `
-    <div class="stack">
-      <div class="card">${renderModeSwitcher()}</div>
-      <div class="studio-grid">
-        <div class="card stack-sm">
-          <div class="card-header">
+    <div class="space-y-6">
+      <div class="${cls.card}">${renderModeSwitcher()}</div>
+      <div class="grid items-start gap-6 lg:grid-cols-12">
+        <div class="${cls.card} space-y-4 lg:col-span-6">
+          <div class="${cls.cardHeader}">
             <div>
-              <span class="eyebrow">Reels Generator</span>
-              <h2 class="card-title">Editor Video Vertikal (9:16)</h2>
+              <span class="${cls.eyebrow}">Reels Generator</span>
+              <h2 class="${cls.title}">Editor Video Vertikal (9:16)</h2>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" data-action="reels-add-slide">+ Slide</button>
+            <button type="button" class="${cls.btnPrimary}" data-action="reels-add-slide">+ Slide</button>
           </div>
 
-          <div class="field">
-            <label>Gaya Template Reels</label>
-            <div class="grid-3">
+          <div>
+            <label class="${cls.label}">Gaya Template Reels</label>
+            <div class="grid grid-cols-3 gap-2">
               ${[
                 { id: 'berita-cepat', label: 'Berita Cepat' },
                 { id: 'sorotan-kegiatan', label: 'Sorotan Kegiatan' },
@@ -683,8 +679,8 @@ function renderReelsEmbedded() {
               ]
                 .map(
                   (t) => `
-                <button type="button" class="option-card ${state.reels.templateStyle === t.id ? 'active' : ''}" data-action="reels-style" data-style="${t.id}">
-                  <div class="option-title">${t.label}</div>
+                <button type="button" class="${optionCardCls(state.reels.templateStyle === t.id)}" data-action="reels-style" data-style="${t.id}">
+                  <div class="text-xs font-bold text-[#093b6e]">${t.label}</div>
                 </button>
               `
                 )
@@ -692,52 +688,48 @@ function renderReelsEmbedded() {
             </div>
           </div>
 
-          <div class="grid-2">
-            <label class="row" style="font-size:12px;font-weight:600">
-              <input type="checkbox" id="reels-show-intro" ${state.reels.showIntro ? 'checked' : ''} /> Tampilkan Intro
-            </label>
-            <label class="row" style="font-size:12px;font-weight:600">
-              <input type="checkbox" id="reels-show-outro" ${state.reels.showOutro ? 'checked' : ''} /> Tampilkan Outro
-            </label>
+          <div class="flex flex-wrap gap-5 text-xs font-semibold text-[#1d2649]">
+            <label class="flex items-center gap-2"><input type="checkbox" class="accent-[#0088cc]" id="reels-show-intro" ${state.reels.showIntro ? 'checked' : ''} /> Tampilkan Intro</label>
+            <label class="flex items-center gap-2"><input type="checkbox" class="accent-[#0088cc]" id="reels-show-outro" ${state.reels.showOutro ? 'checked' : ''} /> Tampilkan Outro</label>
           </div>
 
           ${
             state.reels.showIntro
-              ? `<div class="field"><label>Teks Intro Hook</label><input class="input" id="reels-intro-hook" value="${escapeHtml(state.reels.introHook)}" /></div>`
+              ? `<div><label class="${cls.label}">Teks Intro Hook</label><input class="${cls.input}" id="reels-intro-hook" value="${escapeHtml(state.reels.introHook)}" /></div>`
               : ''
           }
           ${
             state.reels.showOutro
-              ? `<div class="field"><label>Teks Outro CTA</label><input class="input" id="reels-outro-cta" value="${escapeHtml(state.reels.outroCta)}" /></div>`
+              ? `<div><label class="${cls.label}">Teks Outro CTA</label><input class="${cls.input}" id="reels-outro-cta" value="${escapeHtml(state.reels.outroCta)}" /></div>`
               : ''
           }
 
-          <label class="upload-box">
+          <label class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-slate-300 bg-[#f8fafd] px-3 py-3 text-xs font-bold text-[#093b6e] transition hover:border-[#0088cc]">
             + Upload Foto / Video ke Slide Reels
             <input type="file" accept="image/*,video/*" multiple id="reels-upload-multi" class="hidden" />
           </label>
 
-          <div class="stack-sm">
+          <div class="space-y-3">
             ${state.reels.slides
               .map(
                 (s, i) => `
-              <div class="sub-box stack-sm">
-                <div class="row-between">
-                  <button type="button" class="btn btn-outline btn-sm" data-action="reels-select-slide" data-idx="${i}">
-                    ${i === state.reelsPreviewIdx ? '● ' : ''}Slide ${i + 1} (${s.durationSec}d)
+              <div class="${cls.subBox} space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" class="${i === state.reelsPreviewIdx ? cls.btnPrimary : cls.btnOutline}" data-action="reels-select-slide" data-idx="${i}">
+                    Slide ${i + 1} (${s.durationSec}d)
                   </button>
-                  <div class="row">
-                    <label class="btn btn-outline btn-sm">
+                  <div class="flex gap-1.5">
+                    <label class="${cls.btnOutline} cursor-pointer">
                       Ganti Media
                       <input type="file" accept="image/*,video/*" data-reels-replace="${escapeHtml(s.id)}" class="hidden" />
                     </label>
-                    <button type="button" class="btn btn-danger btn-sm" data-action="reels-del-slide" data-id="${escapeHtml(s.id)}" ${state.reels.slides.length <= 1 ? 'disabled' : ''}>Hapus</button>
+                    <button type="button" class="${cls.btnDanger}" data-action="reels-del-slide" data-id="${escapeHtml(s.id)}" ${state.reels.slides.length <= 1 ? 'disabled' : ''}>Hapus</button>
                   </div>
                 </div>
-                <input class="input" data-reels-field="headline" data-id="${escapeHtml(s.id)}" value="${escapeHtml(s.headline)}" placeholder="Judul slide" />
-                <div class="grid-2">
-                  <input class="input" data-reels-field="subtitle" data-id="${escapeHtml(s.id)}" value="${escapeHtml(s.subtitle)}" placeholder="Subjudul slide" />
-                  <input type="number" min="2" max="10" class="input" data-reels-field="durationSec" data-id="${escapeHtml(s.id)}" value="${Number(s.durationSec || 4)}" />
+                <input class="${cls.input}" data-reels-field="headline" data-id="${escapeHtml(s.id)}" value="${escapeHtml(s.headline)}" placeholder="Judul slide" />
+                <div class="grid grid-cols-3 gap-2">
+                  <input class="${cls.input} col-span-2" data-reels-field="subtitle" data-id="${escapeHtml(s.id)}" value="${escapeHtml(s.subtitle)}" placeholder="Subjudul slide" />
+                  <input type="number" min="2" max="10" class="${cls.input}" data-reels-field="durationSec" data-id="${escapeHtml(s.id)}" value="${Number(s.durationSec || 4)}" />
                 </div>
               </div>
             `
@@ -746,57 +738,57 @@ function renderReelsEmbedded() {
           </div>
         </div>
 
-        <div class="card sticky-preview stack-sm">
-          <div class="card-header">
+        <div class="${cls.card} space-y-4 lg:sticky lg:top-28 lg:col-span-6">
+          <div class="${cls.cardHeader}">
             <div>
-              <span class="eyebrow">Live Preview 9:16</span>
-              <h2 class="card-title">Preview Video Reels</h2>
+              <span class="${cls.eyebrow}">Live Preview 9:16</span>
+              <h2 class="${cls.title}">Preview Video Reels</h2>
             </div>
-            <div class="row">
-              <button type="button" class="btn btn-outline btn-sm" data-action="reels-toggle-play">
+            <div class="flex gap-2">
+              <button type="button" class="${cls.btnOutline}" data-action="reels-toggle-play">
                 ${state.reelsPlaying ? '⏸ Jeda' : '▶ Putar Preview'}
               </button>
-              <button type="button" class="btn btn-primary btn-sm" data-action="reels-export" ${state.reelsExporting ? 'disabled' : ''}>
+              <button type="button" class="${cls.btnPrimary}" data-action="reels-export" ${state.reelsExporting ? 'disabled' : ''}>
                 ${state.reelsExporting ? `Render ${state.reelsProgress}%` : 'Export MP4'}
               </button>
             </div>
           </div>
 
-          <div class="reels-phone" style="background:linear-gradient(160deg, ${escapeHtml(state.brandKit.colors.primary)}, ${escapeHtml(state.brandKit.colors.secondary)});font-family:'${escapeHtml(state.brandKit.fontFamily || 'Open Sans')}',sans-serif">
+          <div class="relative mx-auto flex aspect-[9/16] w-full max-w-[300px] flex-col justify-between overflow-hidden rounded-3xl border-4 border-slate-800 bg-slate-950 shadow-2xl" style="background:linear-gradient(160deg, ${escapeHtml(state.brandKit.colors.primary)}, ${escapeHtml(state.brandKit.colors.secondary)});font-family:'${escapeHtml(state.brandKit.fontFamily || 'Open Sans')}',sans-serif">
             ${
               activeSlide?.mediaUrl
                 ? activeSlide.mediaType === 'video'
-                  ? `<video src="${escapeHtml(activeSlide.mediaUrl)}" autoplay loop muted playsinline class="reels-phone-media"></video>`
-                  : `<img src="${escapeHtml(resolveCorsSafeImageUrl(activeSlide.mediaUrl))}" alt="" class="reels-phone-media" />`
+                  ? `<video src="${escapeHtml(activeSlide.mediaUrl)}" autoplay loop muted playsinline class="absolute inset-0 h-full w-full object-cover"></video>`
+                  : `<img src="${escapeHtml(resolveCorsSafeImageUrl(activeSlide.mediaUrl))}" alt="" class="absolute inset-0 h-full w-full object-cover" />`
                 : ''
             }
-            <div class="reels-phone-grad"></div>
-            <div class="reels-phone-top">
-              <div class="row" style="gap:4px">
-                ${state.brandKit.regencyLogo ? `<img src="${escapeHtml(state.brandKit.regencyLogo)}" alt="" style="height:20px;width:20px;object-fit:contain" />` : ''}
-                ${state.brandKit.villageLogo ? `<img src="${escapeHtml(state.brandKit.villageLogo)}" alt="" style="height:20px;width:20px;object-fit:contain" />` : ''}
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent"></div>
+            <div class="relative z-10 m-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1">
+                ${state.brandKit.regencyLogo ? `<img src="${escapeHtml(state.brandKit.regencyLogo)}" alt="" class="h-5 w-5 object-contain drop-shadow" />` : ''}
+                ${state.brandKit.villageLogo ? `<img src="${escapeHtml(state.brandKit.villageLogo)}" alt="" class="h-5 w-5 object-contain drop-shadow" />` : ''}
               </div>
-              <div style="display:flex;align-items:center;gap:6px">
-                <svg viewBox="0 0 6 44" style="height:22px;width:3px;overflow:visible;filter:drop-shadow(0 0 4px ${escapeHtml(state.brandKit.colors.accent)})">
+              <div class="flex items-center gap-1.5">
+                <svg viewBox="0 0 6 44" class="h-[22px] w-[3px] shrink-0 overflow-visible" style="filter:drop-shadow(0 0 4px ${escapeHtml(state.brandKit.colors.accent)})">
                   <path d="M0,3 A3,3 0 0 1 6,3 L6,17 L0,21.5 Z" fill="#ffffff" />
                   <path d="M0,26.5 L6,22 L6,41 A3,3 0 0 1 0,41 Z" fill="${escapeHtml(state.brandKit.colors.accent)}" />
                 </svg>
                 <div>
-                  <div style="font-size:9px;font-weight:800;text-transform:uppercase;line-height:1;color:#ffffff">PEMERINTAH</div>
-                  <div style="margin-top:2px;font-size:8px;font-weight:600;text-transform:uppercase;line-height:1;color:#f8fafc">${escapeHtml(state.brandKit.villageName.replace(/^Pemerintah\s+/i, ''))}</div>
+                  <div class="text-[9px] font-extrabold uppercase leading-none text-white">PEMERINTAH</div>
+                  <div class="mt-0.5 text-[8px] font-semibold uppercase leading-none text-slate-100">${escapeHtml(state.brandKit.villageName.replace(/^Pemerintah\s+/i, ''))}</div>
                 </div>
               </div>
             </div>
-            <div class="reels-phone-bottom">
-              <div style="border-left:4px solid ${escapeHtml(state.brandKit.colors.accent)};padding-left:10px">
-                <div style="font-size:15px;font-weight:800;line-height:1.2;color:#ffffff">${escapeHtml(activeSlide?.headline || 'Judul Slide Reels')}</div>
-                <div style="margin-top:4px;font-size:11px;color:rgba(226,232,240,0.92)">${escapeHtml(activeSlide?.subtitle || 'Subtitle informasi desa')}</div>
+            <div class="relative z-10 p-4">
+              <div class="border-l-4 pl-3" style="border-color:${escapeHtml(state.brandKit.colors.accent)}">
+                <div class="text-base font-extrabold leading-tight text-white">${escapeHtml(activeSlide?.headline || 'Judul Slide Reels')}</div>
+                <div class="mt-1 text-xs text-slate-200">${escapeHtml(activeSlide?.subtitle || 'Subtitle informasi desa')}</div>
               </div>
-              <div style="margin-top:10px;display:flex;gap:4px">
+              <div class="mt-3 flex gap-1">
                 ${state.reels.slides
                   .map(
                     (_, i) =>
-                      `<div style="height:4px;flex:1;border-radius:99px;background:${i === state.reelsPreviewIdx ? '#34d399' : 'rgba(255,255,255,0.3)'}"></div>`
+                      `<div class="h-1 flex-1 rounded-full ${i === state.reelsPreviewIdx ? 'bg-emerald-400' : 'bg-white/30'}"></div>`
                   )
                   .join('')}
               </div>
@@ -805,9 +797,9 @@ function renderReelsEmbedded() {
 
           ${
             state.reelsExporting
-              ? `<div style="font-size:12px;text-align:center;color:var(--navy)">${escapeHtml(state.reelsStatus)} (${state.reelsProgress}%)</div>`
+              ? `<div class="text-center text-xs font-semibold text-[#093b6e]">${escapeHtml(state.reelsStatus)} (${state.reelsProgress}%)</div>`
               : state.reelsBlob
-                ? `<div style="font-size:12px;text-align:center;color:var(--success);font-weight:700">Video siap (${(state.reelsBlob.size / 1024 / 1024).toFixed(2)} MB • ${state.reelsExt.toUpperCase()})</div>`
+                ? `<div class="text-center text-xs font-bold text-emerald-700">Video siap (${(state.reelsBlob.size / 1024 / 1024).toFixed(2)} MB • ${state.reelsExt.toUpperCase()})</div>`
                 : ''
           }
         </div>
@@ -830,14 +822,14 @@ function renderStep2Design() {
   const visibleTemplates = state.templateDir === 'ucapan' ? holidayTemplates : masterTemplates;
 
   return `
-    <div class="studio-grid">
-      <div class="card stack-sm">
-        <div class="card-header">
+    <div class="grid items-start gap-6 lg:grid-cols-12">
+      <div class="${cls.card} space-y-5 lg:col-span-5">
+        <div class="${cls.cardHeader}">
           <div>
-            <span class="eyebrow">Design Konten</span>
-            <h2 class="card-title">Editor Konten</h2>
+            <span class="${cls.eyebrow}">Design Konten</span>
+            <h2 class="${cls.title}">Editor Konten</h2>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" data-action="save-master">Simpan Master</button>
+          <button type="button" class="${cls.btnOutline}" data-action="save-master">Simpan Master</button>
         </div>
 
         ${renderModeSwitcher()}
@@ -845,36 +837,36 @@ function renderStep2Design() {
         ${
           state.designMode === 'carousel'
             ? `
-          <div class="sub-box stack-sm">
-            <div class="row-between">
-              <strong style="font-size:12px;color:var(--navy)">Slide Carousel (${safeIdx + 1} / ${state.carousel.slides.length})</strong>
-              <div class="row">
-                <button type="button" class="btn btn-outline btn-sm" data-action="car-move" data-dir="-1" ${safeIdx === 0 ? 'disabled' : ''}>◀</button>
-                <button type="button" class="btn btn-outline btn-sm" data-action="car-move" data-dir="1" ${safeIdx >= state.carousel.slides.length - 1 ? 'disabled' : ''}>▶</button>
-                <button type="button" class="btn btn-outline btn-sm" data-action="car-dup" ${state.carousel.slides.length >= 10 ? 'disabled' : ''}>Duplikat</button>
-                <button type="button" class="btn btn-danger btn-sm" data-action="car-del" ${state.carousel.slides.length <= 1 ? 'disabled' : ''}>Hapus</button>
-                <button type="button" class="btn btn-primary btn-sm" data-action="car-add" ${state.carousel.slides.length >= 10 ? 'disabled' : ''}>+ Tambah</button>
+          <div class="${cls.subBox} space-y-3 border-[#0088cc]/30">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="text-xs text-[#093b6e]">Slide Carousel (${safeIdx + 1} / ${state.carousel.slides.length})</strong>
+              <div class="flex flex-wrap items-center gap-1">
+                <button type="button" class="${cls.btnOutline} px-2 py-1" data-action="car-move" data-dir="-1" ${safeIdx === 0 ? 'disabled' : ''}>◀</button>
+                <button type="button" class="${cls.btnOutline} px-2 py-1" data-action="car-move" data-dir="1" ${safeIdx >= state.carousel.slides.length - 1 ? 'disabled' : ''}>▶</button>
+                <button type="button" class="${cls.btnOutline} px-2.5 py-1" data-action="car-dup" ${state.carousel.slides.length >= 10 ? 'disabled' : ''}>Duplikat</button>
+                <button type="button" class="${cls.btnDanger} px-2.5 py-1" data-action="car-del" ${state.carousel.slides.length <= 1 ? 'disabled' : ''}>Hapus</button>
+                <button type="button" class="${cls.btnPrimary} px-2.5 py-1" data-action="car-add" ${state.carousel.slides.length >= 10 ? 'disabled' : ''}>+ Tambah</button>
               </div>
             </div>
 
-            <div class="row">
+            <div class="flex flex-wrap gap-1.5">
               ${state.carousel.slides
                 .map(
                   (s, i) => `
-                <button type="button" class="btn btn-sm ${i === safeIdx ? 'btn-primary' : 'btn-outline'}" data-action="car-select" data-idx="${i}">Slide ${i + 1}</button>
+                <button type="button" class="rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${i === safeIdx ? 'border-[#0088cc] bg-[#0088cc] text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-[#0088cc]'}" data-action="car-select" data-idx="${i}">Slide ${i + 1}</button>
               `
                 )
                 .join('')}
             </div>
 
-            <div class="row-between" style="font-size:11px;border-top:1px solid var(--border);padding-top:8px">
-              <label class="row">
-                <input type="checkbox" id="car-show-num" ${state.carousel.showSlideNumber ? 'checked' : ''} />
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-[11px]">
+              <label class="flex cursor-pointer items-center gap-1.5 font-semibold text-slate-700">
+                <input type="checkbox" class="accent-[#0088cc]" id="car-show-num" ${state.carousel.showSlideNumber ? 'checked' : ''} />
                 Tampilkan Nomor Slide (01/${String(state.carousel.slides.length).padStart(2, '0')})
               </label>
-              <div class="row">
-                <button type="button" class="btn btn-outline btn-sm" data-action="car-sync-tpl">Samakan Template</button>
-                ${dp.photoUrl ? `<button type="button" class="btn btn-outline btn-sm" data-action="car-sync-photo">Samakan Foto</button>` : ''}
+              <div class="flex gap-2">
+                <button type="button" class="font-bold text-[#0088cc] hover:underline" data-action="car-sync-tpl">Samakan Template</button>
+                ${dp.photoUrl ? `<button type="button" class="font-bold text-emerald-700 hover:underline" data-action="car-sync-photo">Samakan Foto</button>` : ''}
               </div>
             </div>
           </div>
@@ -882,15 +874,15 @@ function renderStep2Design() {
             : ''
         }
 
-        <div class="field">
-          <label>Resolusi Platform Tujuan</label>
-          <div class="grid-2">
+        <div>
+          <label class="${cls.label}">Resolusi Platform Tujuan</label>
+          <div class="grid grid-cols-2 gap-2">
             ${Object.values(PLATFORM_PRESETS)
               .map(
                 (p) => `
-              <button type="button" class="option-card ${dp.platform === p.id ? 'active' : ''}" data-action="set-platform" data-platform="${p.id}">
-                <div class="option-title">${p.label}</div>
-                <div class="option-desc">${p.aspectLabel}</div>
+              <button type="button" class="${optionCardCls(dp.platform === p.id)}" data-action="set-platform" data-platform="${p.id}">
+                <div class="text-xs font-bold text-[#093b6e]">${p.label}</div>
+                <div class="text-[11px] text-slate-500">${p.aspectLabel}</div>
               </button>
             `
               )
@@ -898,19 +890,19 @@ function renderStep2Design() {
           </div>
         </div>
 
-        <div class="field">
-          <label>Direktori Template Desain</label>
-          <div class="tab-group" style="width:100%;margin-bottom:8px">
-            <button type="button" class="tab-btn ${state.templateDir === 'master' ? 'active' : ''}" style="flex:1" data-action="tpl-dir" data-dir="master">Template Master (${masterTemplates.length})</button>
-            <button type="button" class="tab-btn ${state.templateDir === 'ucapan' ? 'active' : ''}" style="flex:1" data-action="tpl-dir" data-dir="ucapan">Ucapan Hari Raya (${holidayTemplates.length})</button>
+        <div class="space-y-2.5">
+          <label class="${cls.label}">Direktori Template Desain</label>
+          <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-[#dadff1] bg-[#f8fafd] p-1">
+            <button type="button" class="rounded-lg py-2 text-xs font-bold transition ${state.templateDir === 'master' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="tpl-dir" data-dir="master">Template Master (${masterTemplates.length})</button>
+            <button type="button" class="rounded-lg py-2 text-xs font-bold transition ${state.templateDir === 'ucapan' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="tpl-dir" data-dir="ucapan">Ucapan Hari Raya (${holidayTemplates.length})</button>
           </div>
-          <div class="grid-2">
+          <div class="grid grid-cols-2 gap-2">
             ${visibleTemplates
               .map(
                 (t) => `
-              <button type="button" class="option-card ${dp.templateId === t.id ? 'active' : ''}" data-action="set-template" data-id="${escapeHtml(t.id)}">
-                <div class="option-title">${escapeHtml(t.name)}</div>
-                <div class="option-desc">${escapeHtml(t.category)}</div>
+              <button type="button" class="${optionCardCls(dp.templateId === t.id)}" data-action="set-template" data-id="${escapeHtml(t.id)}">
+                <div class="text-xs font-bold text-[#093b6e]">${escapeHtml(t.name)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(t.category)}</div>
               </button>
             `
               )
@@ -918,46 +910,46 @@ function renderStep2Design() {
           </div>
         </div>
 
-        <div class="section-divider stack-sm">
-          <div class="row-between">
-            <strong style="font-size:12px;color:var(--navy)">
+        <div class="space-y-3 border-t border-slate-200 pt-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-[#093b6e]">
               ${state.designMode === 'carousel' ? `Konten Slide ${safeIdx + 1} (${safeIdx === 0 ? 'Cover' : 'Isi'})` : 'Teks & Foto'}
-            </strong>
+            </span>
             ${
               state.designMode === 'carousel'
-                ? `<span style="font-size:11px;color:var(--blue)">${tpl?.layout === 'galeri-kegiatan' && safeIdx > 0 ? 'Slide 2+ hanya menampilkan foto' : 'Isi teks berbeda tiap slide'}</span>`
+                ? `<span class="text-[11px] font-semibold text-[#0088cc]">${tpl?.layout === 'galeri-kegiatan' && safeIdx > 0 ? 'Slide 2+ hanya menampilkan foto' : 'Isi teks berbeda tiap slide'}</span>`
                 : ''
             }
           </div>
 
           ${
             state.designMode === 'carousel' && tpl?.layout === 'galeri-kegiatan' && safeIdx > 0
-              ? `<div class="info-banner">Template <strong>Galeri Kegiatan</strong> hanya menampilkan keterangan teks di <strong>Slide 1</strong>. Slide ${safeIdx + 1} otomatis menampilkan <strong>foto kegiatan saja</strong> (dengan header &amp; footer Pemdes).</div>`
+              ? `<div class="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-[11px] text-sky-900">Template <strong>Galeri Kegiatan</strong> hanya menampilkan keterangan teks di <strong>Slide 1</strong>. Slide ${safeIdx + 1} otomatis menampilkan <strong>foto kegiatan saja</strong> (dengan header &amp; footer Pemdes).</div>`
               : ''
           }
 
-          <div class="grid-2">
-            <div class="field">
-              <label>Badge Kategori</label>
-              <input class="input" data-design-input="badgeText" value="${escapeHtml(dp.badgeText)}" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="${cls.label}">Badge Kategori</label>
+              <input class="${cls.input}" data-design-input="badgeText" value="${escapeHtml(dp.badgeText)}" />
             </div>
-            <div class="field">
-              <label>Label Tanggal</label>
-              <input class="input" data-design-input="dateLabel" value="${escapeHtml(dp.dateLabel)}" />
+            <div>
+              <label class="${cls.label}">Label Tanggal</label>
+              <input class="${cls.input}" data-design-input="dateLabel" value="${escapeHtml(dp.dateLabel)}" />
             </div>
           </div>
 
-          <div class="field">
-            <label>${state.designMode === 'carousel' ? `Judul Slide ${safeIdx + 1}` : 'Judul Konten'}</label>
-            <textarea class="textarea" rows="2" data-design-input="title">${escapeHtml(dp.title)}</textarea>
+          <div>
+            <label class="${cls.label}">${state.designMode === 'carousel' ? `Judul Slide ${safeIdx + 1}` : 'Judul Konten'}</label>
+            <textarea class="${cls.input}" rows="2" data-design-input="title">${escapeHtml(dp.title)}</textarea>
           </div>
 
-          <div class="field">
-            <label>${state.designMode === 'carousel' ? `Isi Teks / Konten Slide ${safeIdx + 1}` : 'Subjudul / Ringkasan'}</label>
-            <textarea class="textarea" rows="${state.designMode === 'carousel' ? 4 : 2}" data-design-input="subtitle">${escapeHtml(dp.subtitle)}</textarea>
+          <div>
+            <label class="${cls.label}">${state.designMode === 'carousel' ? `Isi Teks / Konten Slide ${safeIdx + 1}` : 'Subjudul / Ringkasan'}</label>
+            <textarea class="${cls.input}" rows="${state.designMode === 'carousel' ? 4 : 2}" data-design-input="subtitle">${escapeHtml(dp.subtitle)}</textarea>
           </div>
 
-          <label class="upload-box">
+          <label class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-slate-300 bg-[#f8fafd] px-3 py-2.5 text-xs font-bold text-[#093b6e] transition hover:border-[#0088cc]">
             ${state.designMode === 'carousel' ? `Ganti Foto Slide ${safeIdx + 1} (Sementara)` : 'Ganti Foto Konten (Sementara)'}
             <input type="file" accept="image/*" id="design-photo-upload" class="hidden" />
           </label>
@@ -965,27 +957,27 @@ function renderStep2Design() {
           ${
             dp.photoUrl
               ? `
-            <div class="sub-box stack-sm">
-              <div class="row-between">
-                <strong style="font-size:12px">Atur Posisi &amp; Zoom Foto</strong>
-                <button type="button" class="btn btn-outline btn-sm" data-action="reset-photo">Reset</button>
+            <div class="${cls.subBox} space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-[#093b6e]">Atur Posisi &amp; Zoom Foto</span>
+                <button type="button" class="text-[11px] font-bold text-[#0088cc] hover:underline" data-action="reset-photo">Reset</button>
               </div>
-              <div class="grid-3">
-                <button type="button" class="btn btn-outline btn-sm" data-action="photo-preset" data-y="100">Atas (Wajah)</button>
-                <button type="button" class="btn btn-outline btn-sm" data-action="photo-preset" data-y="0">Tengah</button>
-                <button type="button" class="btn btn-outline btn-sm" data-action="photo-preset" data-y="-100">Bawah</button>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="photo-preset" data-y="100">Atas (Wajah)</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="photo-preset" data-y="0">Tengah</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="photo-preset" data-y="-100">Bawah</button>
               </div>
-              <div class="field">
-                <label>Geser Atas / Bawah (<span id="lbl-off-y">${dp.photoOffsetY ?? 0}%</span>)</label>
-                <input type="range" min="-100" max="100" step="2" class="range-input" data-design-range="photoOffsetY" value="${dp.photoOffsetY ?? 0}" />
+              <div>
+                <div class="mb-0.5 flex justify-between text-[11px] text-slate-600"><span>Geser Atas / Bawah</span><span id="lbl-off-y">${dp.photoOffsetY ?? 0}%</span></div>
+                <input type="range" min="-100" max="100" step="2" class="w-full accent-[#0088cc]" data-design-range="photoOffsetY" value="${dp.photoOffsetY ?? 0}" />
               </div>
-              <div class="field">
-                <label>Geser Kiri / Kanan (<span id="lbl-off-x">${dp.photoOffsetX ?? 0}%</span>)</label>
-                <input type="range" min="-100" max="100" step="2" class="range-input" data-design-range="photoOffsetX" value="${dp.photoOffsetX ?? 0}" />
+              <div>
+                <div class="mb-0.5 flex justify-between text-[11px] text-slate-600"><span>Geser Kiri / Kanan</span><span id="lbl-off-x">${dp.photoOffsetX ?? 0}%</span></div>
+                <input type="range" min="-100" max="100" step="2" class="w-full accent-[#0088cc]" data-design-range="photoOffsetX" value="${dp.photoOffsetX ?? 0}" />
               </div>
-              <div class="field">
-                <label>Zoom Foto (<span id="lbl-zoom">${Math.round((dp.photoZoom ?? 1) * 100)}%</span>)</label>
-                <input type="range" min="0.6" max="2.5" step="0.05" class="range-input" data-design-range="photoZoom" value="${dp.photoZoom ?? 1}" />
+              <div>
+                <div class="mb-0.5 flex justify-between text-[11px] text-slate-600"><span>Zoom Foto</span><span id="lbl-zoom">${Math.round((dp.photoZoom ?? 1) * 100)}%</span></div>
+                <input type="range" min="0.6" max="2.5" step="0.05" class="w-full accent-[#0088cc]" data-design-range="photoZoom" value="${dp.photoZoom ?? 1}" />
               </div>
             </div>
           `
@@ -993,69 +985,69 @@ function renderStep2Design() {
           }
         </div>
 
-        <div class="section-divider stack-sm">
-          <strong style="font-size:12px;color:var(--navy)">Font, Warna &amp; Elemen</strong>
-          <div class="grid-3">
-            <div class="field">
-              <label>Warna Utama</label>
-              <input type="color" class="color-input" data-design-input="primaryColor" value="${escapeHtml(dp.primaryColor)}" />
+        <div class="space-y-3 border-t border-slate-200 pt-4">
+          <div class="text-xs font-extrabold text-[#093b6e]">Font, Warna &amp; Elemen</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="${cls.label}">Warna Utama</label>
+              <input type="color" class="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" data-design-input="primaryColor" value="${escapeHtml(dp.primaryColor)}" />
             </div>
-            <div class="field">
-              <label>Warna Aksen</label>
-              <input type="color" class="color-input" data-design-input="accentColor" value="${escapeHtml(dp.accentColor)}" />
+            <div>
+              <label class="${cls.label}">Warna Aksen</label>
+              <input type="color" class="h-9 w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1" data-design-input="accentColor" value="${escapeHtml(dp.accentColor)}" />
             </div>
-            <div class="field">
-              <label>Font</label>
-              <select class="select" data-design-input="fontFamily">
+            <div>
+              <label class="${cls.label}">Font</label>
+              <select class="${cls.input} h-9 py-1" data-design-input="fontFamily">
                 ${FONT_OPTIONS.map((f) => `<option value="${escapeHtml(f)}" ${dp.fontFamily === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
               </select>
             </div>
           </div>
 
-          <div class="field">
-            <label>Gelap Overlay Foto (<span id="lbl-overlay">${Math.round(dp.overlayOpacity * 100)}%</span>)</label>
-            <input type="range" min="0.2" max="0.95" step="0.05" class="range-input" data-design-range="overlayOpacity" value="${dp.overlayOpacity}" />
+          <div>
+            <div class="mb-0.5 flex justify-between text-[11px] text-slate-600"><span>Gelap Overlay Foto</span><span id="lbl-overlay">${Math.round(dp.overlayOpacity * 100)}%</span></div>
+            <input type="range" min="0.2" max="0.95" step="0.05" class="w-full accent-[#0088cc]" data-design-range="overlayOpacity" value="${dp.overlayOpacity}" />
           </div>
 
-          <div class="row" style="font-size:12px">
-            <label class="row"><input type="checkbox" data-design-check="showHeader" ${dp.showHeader ? 'checked' : ''} /> Header Logo</label>
-            <label class="row"><input type="checkbox" data-design-check="showFooter" ${dp.showFooter ? 'checked' : ''} /> Footer Desa</label>
-            <label class="row"><input type="checkbox" data-design-check="showWatermark" ${dp.showWatermark ? 'checked' : ''} /> Watermark</label>
+          <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-700">
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="accent-[#0088cc]" data-design-check="showHeader" ${dp.showHeader ? 'checked' : ''} /> Header Logo</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="accent-[#0088cc]" data-design-check="showFooter" ${dp.showFooter ? 'checked' : ''} /> Footer Desa</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" class="accent-[#0088cc]" data-design-check="showWatermark" ${dp.showWatermark ? 'checked' : ''} /> Watermark</label>
           </div>
         </div>
       </div>
 
-      <div class="card sticky-preview stack-sm">
-        <div class="card-header">
+      <div class="${cls.card} space-y-4 lg:sticky lg:top-28 lg:col-span-7">
+        <div class="${cls.cardHeader}">
           <div>
-            <span class="eyebrow">Redaksi Pemdes Tobadak • Live Preview</span>
-            <h2 class="card-title">${escapeHtml(preset.label)} (${escapeHtml(preset.aspectLabel)})</h2>
+            <span class="${cls.eyebrow}">Redaksi Pemdes Tobadak • Live Preview</span>
+            <h2 class="${cls.title}">${escapeHtml(preset.label)} (${escapeHtml(preset.aspectLabel)})</h2>
           </div>
-          <div class="row">
+          <div class="flex flex-wrap gap-2">
             ${
               state.designMode === 'carousel'
-                ? `<button type="button" class="btn btn-gold btn-sm" data-action="dl-car-zip" ${state.exportBusy === 'car-zip' ? 'disabled' : ''}>${state.exportBusy === 'car-zip' ? 'Memproses...' : 'Unduh Semua Slide (.ZIP)'}</button>`
+                ? `<button type="button" class="${cls.btnGold}" data-action="dl-car-zip" ${state.exportBusy === 'car-zip' ? 'disabled' : ''}>${state.exportBusy === 'car-zip' ? 'Memproses...' : 'Unduh Semua Slide (.ZIP)'}</button>`
                 : ''
             }
-            <button type="button" class="btn btn-primary btn-sm" data-action="dl-png">${state.designMode === 'carousel' ? 'Slide PNG' : 'Unduh PNG'}</button>
-            <button type="button" class="btn btn-outline btn-sm" data-action="dl-jpg">${state.designMode === 'carousel' ? 'Slide JPG' : 'Unduh JPG'}</button>
+            <button type="button" class="${cls.btnPrimary}" data-action="dl-png">${state.designMode === 'carousel' ? 'Slide PNG' : 'Unduh PNG'}</button>
+            <button type="button" class="${cls.btnOutline}" data-action="dl-jpg">${state.designMode === 'carousel' ? 'Slide JPG' : 'Unduh JPG'}</button>
           </div>
         </div>
 
         ${
           state.designMode === 'carousel'
             ? `
-          <div class="sub-box row-between">
-            <button type="button" class="btn btn-outline btn-sm" data-action="car-prev" ${safeIdx === 0 ? 'disabled' : ''}>◀ Prev</button>
-            <div class="carousel-dots">
+          <div class="${cls.subBox} flex items-center justify-between py-2">
+            <button type="button" class="${cls.btnOutline}" data-action="car-prev" ${safeIdx === 0 ? 'disabled' : ''}>◀ Prev</button>
+            <div class="flex items-center gap-1.5">
               ${state.carousel.slides
                 .map(
-                  (_, i) => `<button type="button" class="carousel-dot ${i === safeIdx ? 'active' : ''}" data-action="car-select" data-idx="${i}" aria-label="Slide ${i + 1}"></button>`
+                  (_, i) => `<button type="button" class="h-2.5 rounded-full transition-all ${i === safeIdx ? 'w-6 bg-[#0088cc]' : 'w-2.5 bg-slate-300 hover:bg-slate-400'}" data-action="car-select" data-idx="${i}" aria-label="Slide ${i + 1}"></button>`
                 )
                 .join('')}
-              <span style="margin-left:8px;font-size:12px;font-weight:700">Slide ${safeIdx + 1} / ${state.carousel.slides.length}</span>
+              <span class="ml-2 text-xs font-bold text-[#093b6e]">Slide ${safeIdx + 1} / ${state.carousel.slides.length}</span>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" data-action="car-next" ${safeIdx >= state.carousel.slides.length - 1 ? 'disabled' : ''}>Next ▶</button>
+            <button type="button" class="${cls.btnOutline}" data-action="car-next" ${safeIdx >= state.carousel.slides.length - 1 ? 'disabled' : ''}>Next ▶</button>
           </div>
         `
             : ''
@@ -1063,11 +1055,11 @@ function renderStep2Design() {
 
         <canvas
           id="design-canvas"
-          class="preview-canvas ${dp.platform === 'ig_story' ? 'story-size' : ''} ${dp.photoUrl ? 'draggable' : ''}"
+          class="block h-auto w-full rounded-xl shadow-lg ${dp.platform === 'ig_story' ? 'mx-auto max-w-[400px]' : ''} ${dp.photoUrl ? 'cursor-grab touch-none active:cursor-grabbing' : ''}"
         ></canvas>
         ${
           dp.photoUrl
-            ? `<div style="text-align:center;font-size:11px;color:var(--muted)">Tips: Klik &amp; geser langsung pada preview foto untuk mengatur posisi.</div>`
+            ? `<p class="text-center text-[11px] text-slate-500">Tips: Klik &amp; geser langsung pada preview foto atau gunakan panel <strong>Atur Posisi &amp; Zoom Foto</strong> di kiri.</p>`
             : ''
         }
       </div>
@@ -1083,67 +1075,67 @@ function renderStep3Export() {
   const tagsText = state.aiContent?.hashtags || '#PemdesTobadak #InfoDesa #DesaMaju';
 
   return `
-    <div class="stack">
-      <div class="card">
-        <div class="card-header">
+    <div class="space-y-6">
+      <div class="${cls.card}">
+        <div class="${cls.cardHeader}">
           <div>
-            <span class="eyebrow">Tahap Akhir • Download &amp; Post Manual</span>
-            <h2 class="card-title">Unduh Hasil Produksi Konten</h2>
-            <div style="margin-top:4px;font-size:12px;color:var(--muted)">
+            <span class="${cls.eyebrow}">Tahap Akhir • Download &amp; Post Manual</span>
+            <h2 class="text-xl font-extrabold text-[#093b6e]">Unduh Hasil Produksi Konten</h2>
+            <p class="mt-1 text-xs text-slate-500">
               ${isCarousel ? `Carousel ${state.carousel.slides.length} Slide: ${preset.label} (${preset.aspectLabel})` : `Resolusi Konten: ${preset.label} (${preset.aspectLabel})`} • Video Reels: 1080 × 1920 px (9:16)
-            </div>
+            </p>
           </div>
-          <button type="button" class="btn btn-primary" data-action="export-zip" ${state.exportBusy === 'zip' ? 'disabled' : ''}>
+          <button type="button" class="${cls.btnPrimary} px-5 py-3 text-sm" data-action="export-zip" ${state.exportBusy === 'zip' ? 'disabled' : ''}>
             ${state.exportBusy === 'zip' ? 'Membuat ZIP...' : '📦 Unduh Paket Lengkap (.ZIP)'}
           </button>
         </div>
 
-        <div class="grid-4">
-          <button type="button" class="option-card" data-action="export-png" ${state.exportBusy === 'png' ? 'disabled' : ''}>
-            <div class="option-title">${isCarousel ? 'Download Semua PNG' : 'Download PNG'}</div>
-            <div class="option-desc">${isCarousel ? `${state.carousel.slides.length} slide PNG dalam 1 ZIP` : `Kualitas tajam (${preset.aspectLabel})`}</div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <button type="button" class="${optionCardCls(false)} p-4" data-action="export-png" ${state.exportBusy === 'png' ? 'disabled' : ''}>
+            <div class="text-sm font-extrabold text-[#093b6e]">${isCarousel ? 'Download Semua PNG' : 'Download PNG'}</div>
+            <div class="mt-1 text-xs text-slate-500">${isCarousel ? `${state.carousel.slides.length} slide PNG dalam 1 ZIP` : `Kualitas tajam (${preset.aspectLabel})`}</div>
           </button>
-          <button type="button" class="option-card" data-action="export-jpg" ${state.exportBusy === 'jpg' ? 'disabled' : ''}>
-            <div class="option-title">${isCarousel ? 'Download Semua JPG' : 'Download JPG'}</div>
-            <div class="option-desc">${isCarousel ? `${state.carousel.slides.length} slide JPG dalam 1 ZIP` : 'Ukuran ringan siap unggah WA / Web / FB'}</div>
+          <button type="button" class="${optionCardCls(false)} p-4" data-action="export-jpg" ${state.exportBusy === 'jpg' ? 'disabled' : ''}>
+            <div class="text-sm font-extrabold text-[#093b6e]">${isCarousel ? 'Download Semua JPG' : 'Download JPG'}</div>
+            <div class="mt-1 text-xs text-slate-500">${isCarousel ? `${state.carousel.slides.length} slide JPG dalam 1 ZIP` : 'Ukuran ringan siap unggah WA / Web / FB'}</div>
           </button>
-          <button type="button" class="option-card" data-action="export-txt">
-            <div class="option-title">Download Caption (.TXT)</div>
-            <div class="option-desc">Caption IG, FB, ringkasan, &amp; hashtag siap salin</div>
+          <button type="button" class="${optionCardCls(false)} p-4" data-action="export-txt">
+            <div class="text-sm font-extrabold text-[#093b6e]">Download Caption (.TXT)</div>
+            <div class="mt-1 text-xs text-slate-500">Caption IG, FB, ringkasan, &amp; hashtag siap salin</div>
           </button>
-          <button type="button" class="option-card" data-action="export-mp4" ${state.exportBusy === 'mp4' ? 'disabled' : ''}>
-            <div class="option-title">${state.exportBusy === 'mp4' ? 'Rendering Video...' : 'Download Video Reels'}</div>
-            <div class="option-desc">${state.reelsBlob ? `Siap unduh (${state.reelsExt.toUpperCase()})` : 'Render & unduh video 9:16'}</div>
+          <button type="button" class="${optionCardCls(false)} p-4" data-action="export-mp4" ${state.exportBusy === 'mp4' ? 'disabled' : ''}>
+            <div class="text-sm font-extrabold text-[#093b6e]">${state.exportBusy === 'mp4' ? 'Rendering Video...' : 'Download Video Reels'}</div>
+            <div class="mt-1 text-xs text-slate-500">${state.reelsBlob ? `Siap unduh (${state.reelsExt.toUpperCase()})` : 'Render &amp; unduh video 9:16'}</div>
           </button>
         </div>
       </div>
 
-      <div class="card stack-sm">
-        <div class="card-header">
+      <div class="${cls.card} space-y-4">
+        <div class="${cls.cardHeader}">
           <div>
-            <span class="eyebrow">Salin Cepat</span>
-            <h2 class="card-title">Caption &amp; Hashtag Siap Posting</h2>
+            <span class="${cls.eyebrow}">Salin Cepat</span>
+            <h2 class="${cls.title}">Caption &amp; Hashtag Siap Posting</h2>
           </div>
         </div>
-        <div class="grid-2">
-          <div class="sub-box stack-sm">
-            <div class="row-between">
-              <strong style="font-size:12px">Caption Instagram</strong>
-              <button type="button" class="btn btn-outline btn-sm" data-action="copy-raw" data-key="exp-ig">${state.copiedKey === 'exp-ig' ? '✓ Disalin' : 'Salin'}</button>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="${cls.subBox} space-y-2">
+            <div class="flex items-center justify-between">
+              <strong class="text-xs text-[#093b6e]">Caption Instagram</strong>
+              <button type="button" class="text-xs font-bold text-[#0088cc] hover:underline" data-action="copy-raw" data-key="exp-ig">${state.copiedKey === 'exp-ig' ? '✓ Disalin' : 'Salin'}</button>
             </div>
-            <pre id="copy-exp-ig" style="margin:0;white-space:pre-wrap;font-family:inherit;font-size:12px">${escapeHtml(igText)}</pre>
+            <pre id="copy-exp-ig" class="whitespace-pre-wrap font-sans text-xs text-[#1d2649]">${escapeHtml(igText)}</pre>
           </div>
-          <div class="sub-box stack-sm">
-            <div class="row-between">
-              <strong style="font-size:12px">Caption Facebook</strong>
-              <button type="button" class="btn btn-outline btn-sm" data-action="copy-raw" data-key="exp-fb">${state.copiedKey === 'exp-fb' ? '✓ Disalin' : 'Salin'}</button>
+          <div class="${cls.subBox} space-y-2">
+            <div class="flex items-center justify-between">
+              <strong class="text-xs text-[#093b6e]">Caption Facebook</strong>
+              <button type="button" class="text-xs font-bold text-[#0088cc] hover:underline" data-action="copy-raw" data-key="exp-fb">${state.copiedKey === 'exp-fb' ? '✓ Disalin' : 'Salin'}</button>
             </div>
-            <pre id="copy-exp-fb" style="margin:0;white-space:pre-wrap;font-family:inherit;font-size:12px">${escapeHtml(fbText)}</pre>
+            <pre id="copy-exp-fb" class="whitespace-pre-wrap font-sans text-xs text-[#1d2649]">${escapeHtml(fbText)}</pre>
           </div>
         </div>
-        <div class="sub-box row-between">
-          <span id="copy-exp-tags" style="font-size:12px;color:var(--blue);font-weight:600">${escapeHtml(tagsText)}</span>
-          <button type="button" class="btn btn-outline btn-sm" data-action="copy-raw" data-key="exp-tags">${state.copiedKey === 'exp-tags' ? '✓ Disalin' : 'Salin Hashtag'}</button>
+        <div class="${cls.subBox} flex flex-wrap items-center justify-between gap-2">
+          <span id="copy-exp-tags" class="text-xs font-bold text-[#0088cc]">${escapeHtml(tagsText)}</span>
+          <button type="button" class="${cls.btnOutline}" data-action="copy-raw" data-key="exp-tags">${state.copiedKey === 'exp-tags' ? '✓ Disalin' : 'Salin Hashtag'}</button>
         </div>
       </div>
     </div>
@@ -1155,7 +1147,7 @@ function render() {
   if (!root) return;
 
   if (state.authChecking) {
-    root.innerHTML = `<div class="login-page" style="color:#fff;font-weight:700">Memeriksa sesi login...</div>`;
+    root.innerHTML = `<div class="flex min-h-screen items-center justify-center bg-[#093b6e] text-sm font-bold text-white">Memeriksa sesi login...</div>`;
     return;
   }
 
@@ -1172,36 +1164,38 @@ function render() {
   ];
 
   root.innerHTML = `
-    <header class="studio-header">
-      <div class="header-inner">
-        <div class="brand-row">
-          <div class="brand-badge">★</div>
+    <header class="sticky top-0 z-30 border-b-4 border-[#ffc91b] bg-[#093b6e] text-white shadow-md">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-[#ffc91b] text-lg font-extrabold text-[#093b6e] shadow-md">★</div>
           <div>
-            <h1 class="brand-title">Studio Konten Desa Tobadak</h1>
-            <p class="brand-sub">Kec. Tobadak • ${escapeHtml(state.authUser.name)} (${escapeHtml(state.authUser.email)})</p>
+            <h1 class="text-base font-extrabold uppercase tracking-wide text-white">Studio Konten Desa Tobadak</h1>
+            <p class="text-xs text-[#dadff1]">Kec. Tobadak • ${escapeHtml(state.authUser.name)} (${escapeHtml(state.authUser.email)})</p>
           </div>
         </div>
-        <div class="header-actions">
-          <div class="session-pill">⏱ Sesi: <span id="session-mins">${state.minutesLeft}</span> mnt</div>
-          <button type="button" class="btn btn-dark" data-action="open-modal" data-modal="brand">Brand Kit</button>
-          <button type="button" class="btn btn-dark" data-action="open-modal" data-modal="settings">Pengaturan</button>
-          <button type="button" class="btn btn-danger" data-action="clear-session">Hapus Sesi</button>
-          <button type="button" class="btn btn-dark" data-action="logout">Keluar</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="hidden items-center gap-1.5 rounded-md border border-white/20 bg-[#052240] px-3 py-1.5 text-xs text-white sm:flex">
+            ⏱ Sesi: <span id="session-mins">${state.minutesLeft}</span> mnt
+          </div>
+          <button type="button" class="rounded-md border border-white/25 bg-[#212c5f] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0088cc]" data-action="open-modal" data-modal="brand">Brand Kit</button>
+          <button type="button" class="rounded-md border border-white/25 bg-[#212c5f] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0088cc]" data-action="open-modal" data-modal="settings">Pengaturan</button>
+          <button type="button" class="rounded-md border border-rose-300/40 bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500" data-action="clear-session">Hapus Sesi</button>
+          <button type="button" class="rounded-md border border-white/25 bg-[#052240] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800" data-action="logout">Keluar</button>
         </div>
       </div>
-      <div class="stepper-bar">
-        <div class="stepper-inner">
+      <div class="bg-[#052240]/90">
+        <div class="mx-auto flex max-w-7xl gap-1.5 overflow-x-auto px-4 py-2">
           ${navSteps
             .map(
               (s) =>
-                `<button type="button" class="step-btn ${state.step === s.id ? 'active' : ''}" data-action="go-step" data-step="${s.id}">${s.label}</button>`
+                `<button type="button" class="shrink-0 rounded-md px-4 py-2 text-xs font-bold uppercase tracking-wide transition ${state.step === s.id ? 'bg-[#ffc91b] text-[#093b6e] shadow-sm' : 'text-[#dadff1] hover:bg-[#0088cc] hover:text-white'}" data-action="go-step" data-step="${s.id}">${s.label}</button>`
             )
             .join('')}
         </div>
       </div>
     </header>
 
-    <main class="main-wrap">
+    <main class="mx-auto max-w-7xl px-4 py-6">
       ${state.step === 'source' ? renderStep1Source() : ''}
       ${state.step === 'design' ? renderStep2Design() : ''}
       ${state.step === 'export' ? renderStep3Export() : ''}
@@ -1249,7 +1243,7 @@ function bindLoginEvents() {
         if (!res.ok || !parsed.ok || !parsed.data?.token) {
           throw new Error(parsed.data?.error || 'Login gagal. Periksa kredensial Anda.');
         }
-        saveAuthToken(parsed.data.token);
+        setAuthToken(parsed.data.token);
         state.authUser = parsed.data.user;
         state.authBusy = false;
         render();
@@ -1264,12 +1258,10 @@ function bindLoginEvents() {
 }
 
 function bindAppEvents() {
-  // Click actions
   document.querySelectorAll('[data-action]').forEach((el) => {
     el.addEventListener('click', () => handleAction(el));
   });
 
-  // Step 1 inputs
   const bindVal = (id, setter) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', (e) => setter(e.target.value));
@@ -1303,7 +1295,6 @@ function bindAppEvents() {
     });
   });
 
-  // Step 2 live inputs (no full re-render -> zero focus loss!)
   document.querySelectorAll('[data-design-input]').forEach((inp) => {
     const key = inp.dataset.designInput;
     inp.addEventListener('input', (e) => {
@@ -1377,7 +1368,6 @@ function bindAppEvents() {
     });
   }
 
-  // Canvas drag-to-pan
   const canvas = document.getElementById('design-canvas');
   if (canvas) {
     let dragging = false;
@@ -1415,7 +1405,6 @@ function bindAppEvents() {
     canvas.addEventListener('pointercancel', endDrag);
   }
 
-  // Reels inputs
   const rIntroChk = document.getElementById('reels-show-intro');
   if (rIntroChk) rIntroChk.addEventListener('change', (e) => { state.reels.showIntro = e.target.checked; state.reelsBlob = null; render(); });
   const rOutroChk = document.getElementById('reels-show-outro');
@@ -1467,7 +1456,6 @@ function bindAppEvents() {
     });
   });
 
-  // Brand Kit Modal
   const bkForm = document.getElementById('brand-kit-form');
   if (bkForm) {
     const readLogo = (id, key) => {
@@ -1524,7 +1512,6 @@ function bindAppEvents() {
     });
   }
 
-  // Settings Modal
   const stForm = document.getElementById('settings-form');
   if (stForm) {
     stForm.addEventListener('submit', async (e) => {
@@ -1587,7 +1574,6 @@ async function handleAction(el) {
     return;
   }
 
-  // Step 1 actions
   if (action === 'set-goal') {
     state.contentGoal = el.dataset.goal;
     if (state.contentGoal === 'carousel') state.designMode = 'carousel';
@@ -1745,7 +1731,6 @@ async function handleAction(el) {
     return;
   }
 
-  // Step 2 Design actions
   if (action === 'design-mode') {
     state.designMode = el.dataset.mode;
     stopReelsPlayer();
@@ -1829,7 +1814,6 @@ async function handleAction(el) {
     return;
   }
 
-  // Carousel actions
   if (action === 'car-select') {
     state.carousel.activeIndex = Number(el.dataset.idx);
     render();
@@ -1913,7 +1897,6 @@ async function handleAction(el) {
     return;
   }
 
-  // Quick downloads in Design tab
   if (action === 'dl-png' || action === 'dl-jpg') {
     const fmt = action === 'dl-png' ? 'png' : 'jpg';
     const canvas = document.getElementById('design-canvas') || offscreenCanvas;
@@ -1945,7 +1928,6 @@ async function handleAction(el) {
     return;
   }
 
-  // Reels actions
   if (action === 'reels-style') {
     state.reels.templateStyle = el.dataset.style;
     state.reelsBlob = null;
@@ -2004,7 +1986,6 @@ async function handleAction(el) {
     return;
   }
 
-  // Step 3 Export actions
   const baseSlug = (state.poster.title || 'konten-desa-tobadak').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40);
   if (action === 'export-png' || action === 'export-jpg') {
     const fmt = action === 'export-png' ? 'png' : 'jpg';
@@ -2098,7 +2079,6 @@ async function handleAction(el) {
   }
 }
 
-// Session countdown timer
 setInterval(() => {
   if (!state.authUser) return;
   const diff = Math.max(0, Math.ceil((state.sessionExpiresAt - Date.now()) / 60000));
@@ -2108,7 +2088,6 @@ setInterval(() => {
   if (diff <= 0) clearSession(true);
 }, 15000);
 
-// Boot
 render();
 verifySessionUser()
   .then((user) => {

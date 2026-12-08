@@ -10,9 +10,31 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:wght@700&family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              djp: {
+                navy: '#093b6e',
+                dark: '#052240',
+                mid: '#212c5f',
+                blue: '#0088cc',
+                gold: '#ffc91b',
+                ink: '#1d2649',
+              },
+            },
+            fontFamily: {
+              sans: ['"Open Sans"', 'Arial', 'system-ui', 'sans-serif'],
+            },
+          },
+        },
+      };
+    </script>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
-  <body>
+  <body class="bg-[#f4f6f9] text-[#1d2649] antialiased">
     <div id="app"></div>
     <script src="/vendor/jszip.min.js"></script>
     <script type="module" src="/js/app.js"></script>
