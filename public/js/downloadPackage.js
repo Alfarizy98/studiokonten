@@ -116,7 +116,7 @@ export async function downloadZipPackage(params) {
             posterState,
             brandKit,
             templates,
-            formats: ['png', 'jpg'],
+            formats: ['png'],
         });
         for (const f of files) {
             zip.file(`carousel/${safeBase}-${f.filename}`, f.blob);

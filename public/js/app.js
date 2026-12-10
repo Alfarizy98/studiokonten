@@ -1919,7 +1919,7 @@ async function handleAction(el) {
         brandKit: state.brandKit,
         templates: state.templates,
         baseFilename: slug,
-        format: 'both',
+        format: 'png',
       });
     } finally {
       state.exportBusy = null;
