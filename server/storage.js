@@ -132,10 +132,35 @@ export const DEFAULT_MASTER_TEMPLATES = [
     badgeText: 'INFO DESA',
   },
   {
+    id: 'ucapan-hari-besar',
+    name: 'Ucapan & Hari Besar',
+    category: 'Ucapan / Hari Besar',
+    inMasterDir: true,
+    description: 'Kartu ucapan resmi Pemdes berbingkai modern untuk HUT RI, Hari Guru, Hari Jadi Desa, & Peringatan Nasional.',
+    layout: 'ucapan-nasional',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: false,
+    overlayStyle: 'gradient-bottom',
+    badgeText: 'HARI BESAR NASIONAL',
+  },
+  {
+    id: 'idul-fitri',
+    name: 'Idul Fitri & Hari Raya',
+    category: 'Ucapan',
+    description: 'Kartu ucapan bernuansa zamrud & emas islami modern dengan bingkai foto tokoh/warga dan ornamen ketupat bintang.',
+    layout: 'idul-fitri',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: false,
+    overlayStyle: 'clean-light',
+    badgeText: 'SELAMAT IDUL FITRI',
+  },
+  {
     id: 'natal-elegan',
     name: 'Natal Klasik Elegan',
     category: 'Ucapan',
-    description: 'Nuansa hijau pinus & emas dengan bingkai halus dan kilau bintang untuk ucapan Natal resmi.',
+    description: 'Kartu ucapan kaca hijau pinus & emas modern dengan badge kalender Natal, bintang berkilau, dan salam resmi Pemdes.',
     layout: 'natal-elegan',
     showHeader: true,
     showFooter: true,
@@ -147,7 +172,7 @@ export const DEFAULT_MASTER_TEMPLATES = [
     id: 'natal-hangat',
     name: 'Natal & Damai Desa',
     category: 'Ucapan',
-    description: 'Kartu ucapan hangat bernuansa merah marun & krem dengan bingkai foto tokoh/kegiatan.',
+    description: 'Desain kartu krem & merah marun hangat dengan bingkai foto sorotan emas dan salam kebersamaan warga.',
     layout: 'natal-hangat',
     showHeader: true,
     showFooter: true,
@@ -159,13 +184,73 @@ export const DEFAULT_MASTER_TEMPLATES = [
     id: 'tahun-baru',
     name: 'Tahun Baru Penuh Harapan',
     category: 'Ucapan',
-    description: 'Latar biru malam dengan percikan emas perayaan untuk ucapan Tahun Baru.',
+    description: 'Tampilan biru malam perayaan dengan kembang api emas, kartu kalender tahun baru, dan resolusi kemajuan desa.',
     layout: 'tahun-baru',
     showHeader: true,
     showFooter: true,
     showWatermark: false,
     overlayStyle: 'gradient-bottom',
     badgeText: 'TAHUN BARU',
+  },
+  {
+    id: 'hari-guru',
+    name: 'Hari Guru Nasional',
+    category: 'Ucapan',
+    description: 'Desain hangat bernuansa biru akademik & krem emas dengan bingkai apresiasi untuk para guru dan pendidik desa.',
+    layout: 'hari-guru',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: false,
+    overlayStyle: 'clean-light',
+    badgeText: 'HARI GURU NASIONAL',
+  },
+  {
+    id: 'hari-nyepi',
+    name: 'Hari Raya Nyepi',
+    category: 'Ucapan',
+    description: 'Nuansa indigo hening & emas mandala dengan ornamen sakral modern untuk ucapan Hari Raya Nyepi.',
+    layout: 'hari-nyepi',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: false,
+    overlayStyle: 'gradient-bottom',
+    badgeText: 'SELAMAT HARI NYEPI',
+  },
+  {
+    id: 'hut-ri',
+    name: 'HUT Kemerdekaan RI',
+    category: 'Ucapan',
+    description: 'Tampilan heroik Merah-Putih dengan aksen emas, kartu kalender 17 Agustus, dan semangat gotong royong desa.',
+    layout: 'hut-ri',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: false,
+    overlayStyle: 'gradient-bottom',
+    badgeText: 'DIRGAHAYU RI',
+  },
+  {
+    id: 'sumpah-pemuda',
+    name: 'Hari Sumpah Pemuda',
+    category: 'Ucapan',
+    description: 'Desain dinamis penuh energi pemuda desa bernuansa biru royal, oranye semangat, dan emas.',
+    layout: 'sumpah-pemuda',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: false,
+    overlayStyle: 'gradient-bottom',
+    badgeText: 'SUMPAH PEMUDA',
+  },
+  {
+    id: 'hari-ibu',
+    name: 'Selamat Hari Ibu',
+    category: 'Ucapan',
+    description: 'Kartu ucapan elegan bernuansa mawar marun & merah muda lembut dengan bingkai foto apresiasi untuk ibu.',
+    layout: 'hari-ibu',
+    showHeader: true,
+    showFooter: true,
+    showWatermark: false,
+    overlayStyle: 'clean-light',
+    badgeText: 'SELAMAT HARI IBU',
   },
 ];
 
@@ -249,7 +334,31 @@ export function saveSettings(data) {
 }
 
 export function getMasterTemplates() {
-  return readJson('templates.json', DEFAULT_MASTER_TEMPLATES);
+  const stored = readJson('templates.json', DEFAULT_MASTER_TEMPLATES);
+  if (!Array.isArray(stored)) return structuredClone(DEFAULT_MASTER_TEMPLATES);
+  const byId = new Map(stored.map((t) => [t.id, t]));
+  const defaultIds = new Set(DEFAULT_MASTER_TEMPLATES.map((t) => t.id));
+  const merged = DEFAULT_MASTER_TEMPLATES.map((def) => {
+    const existing = byId.get(def.id);
+    if (!existing) return structuredClone(def);
+    return {
+      ...existing,
+      name: def.name,
+      category: def.category,
+      description: def.description,
+      layout: def.layout,
+      ...(def.inMasterDir ? { inMasterDir: true } : {}),
+    };
+  });
+  for (const item of stored) {
+    if (item && item.id && !defaultIds.has(item.id)) {
+      merged.push(item);
+    }
+  }
+  if (JSON.stringify(merged) !== JSON.stringify(stored)) {
+    writeJson('templates.json', merged);
+  }
+  return merged;
 }
 
 export function saveMasterTemplates(templates) {

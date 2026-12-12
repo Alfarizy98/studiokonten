@@ -1,27 +1,8 @@
 import { Muxer, ArrayBufferTarget } from '/vendor/mp4-muxer.mjs';
-import { drawMastheadRule, loadImage, resolveCorsSafeImageUrl } from './posterRenderer.js';
+import { drawMastheadRule, loadImage, resolveCorsSafeImageUrl, wrapText } from './posterRenderer.js';
 const REELS_W = 1080;
 const REELS_H = 1920;
 const FPS = 30;
-function wrapText(ctx, text, maxWidth) {
-    const words = (text || '').split(/\s+/).filter(Boolean);
-    const lines = [];
-    let current = '';
-    for (const w of words) {
-        const test = current ? `${current} ${w}` : w;
-        if (ctx.measureText(test).width <= maxWidth) {
-            current = test;
-        }
-        else {
-            if (current)
-                lines.push(current);
-            current = w;
-        }
-    }
-    if (current)
-        lines.push(current);
-    return lines;
-}
 function drawCoverWithZoom(ctx, source, srcW, srcH, zoom) {
     const ratio = srcW / srcH;
     const targetRatio = REELS_W / REELS_H;

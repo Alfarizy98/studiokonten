@@ -44,11 +44,10 @@ const cls = {
 };
 
 function optionCardCls(active) {
-  return `w-full rounded-xl border p-3 text-left transition ${
-    active
+  return `w-full rounded-xl border p-3 text-left transition ${active
       ? 'border-[#0088cc] bg-[#edeff8] ring-1 ring-[#0088cc]/30'
       : 'border-[#dadff1] bg-[#f8fafd] hover:border-[#919fd4]'
-  }`;
+    }`;
 }
 
 function getOrCreateSessionId() {
@@ -86,7 +85,122 @@ function createInitialPoster(brandKit, settings) {
     showHeader: true,
     showFooter: true,
     showWatermark: false,
+    umkmTag: 'PRODUK UNGGULAN DESA',
+    umkmLocation: 'Desa Tobadak • 08.00–17.00 WITA',
+    umkmCta: 'Pesan / Info Lengkap di Kantor Desa',
+    agendaTime: '08.00 WITA – Selesai',
+    agendaLocation: 'Balai Desa Tobadak',
+    agendaInvite: 'Terbuka untuk Seluruh Warga Desa',
+    greetingMoment: '',
+    greetingSign: 'Kepala Desa & Perangkat Desa Tobadak',
+    greetingHope: '',
   };
+}
+
+function buildActivitySlideInfo(slideIndex) {
+  const shortVillage = (state.brandKit?.villageName || 'Desa Tobadak').replace(/^Pemerintah\s+/i, '');
+  const slide0 = state.carousel?.slides?.[0];
+  const topic = (
+    state.manualTitle?.trim() ||
+    (slide0 && !/^Informasi & Layanan Terbaru/i.test(slide0.title || '') ? slide0.title : '') ||
+    state.poster?.title ||
+    `Kegiatan ${shortVillage}`
+  ).trim();
+  const rawDesc = (
+    state.manualContent?.trim() ||
+    state.aiContent?.newsSummary ||
+    (slide0 && !/^Geser untuk melihat poin-poin/i.test(slide0.subtitle || '') ? slide0.subtitle : '') ||
+    state.poster?.subtitle ||
+    ''
+  ).replace(/\s+/g, ' ').trim();
+  const loc = (state.poster?.agendaLocation || `Kantor ${shortVillage}`).trim();
+  const dateLabel = state.poster?.dateLabel || todayFormatted();
+  const sentences = rawDesc
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 16);
+
+  const aiSlide = state.aiContent?.carouselConcept?.slides?.[slideIndex];
+  if (slideIndex >= 1 && aiSlide && (aiSlide.title || aiSlide.subtitle)) {
+    return {
+      badgeText: aiSlide.badgeText || `KEGIATAN • 0${slideIndex + 1}`,
+      title: aiSlide.title || `Detail ${topic}`,
+      subtitle: aiSlide.subtitle || rawDesc,
+    };
+  }
+
+  const presets = [
+    {
+      badgeText: 'DETAIL KEGIATAN',
+      title: 'Pelaksanaan & Fokus Kegiatan',
+      subtitle: sentences[0] || `Dokumentasi pelaksanaan ${topic} di ${loc} (${dateLabel}) sebagai wujud pelayanan aktif jajaran ${shortVillage}.`,
+    },
+    {
+      badgeText: 'POIN PENTING',
+      title: 'Sinergi & Koordinasi Tim',
+      subtitle: sentences[1] || `Perangkat ${shortVillage} memperkuat koordinasi, evaluasi program kerja, serta kesiapan layanan publik bagi warga.`,
+    },
+    {
+      badgeText: 'MANFAAT WARGA',
+      title: 'Tindak Lanjut & Harapan',
+      subtitle: sentences[2] || `Hasil kegiatan ${shortVillage} ini ditindaklanjuti untuk mempercepat administrasi, pembangunan, dan kesejahteraan masyarakat.`,
+    },
+    {
+      badgeText: 'DOKUMENTASI',
+      title: 'Komitmen Pelayanan Desa',
+      subtitle: sentences[3] || `Dokumentasi kegiatan kantor ${shortVillage} terus dibagikan secara transparan agar warga mengetahui perkembangan program desa.`,
+    },
+    {
+      badgeText: 'KOLABORASI',
+      title: 'Dukungan & Partisipasi Warga',
+      subtitle: sentences[4] || `Mari bersama mendukung setiap langkah pembangunan ${shortVillage}. Simpan dan bagikan informasi kegiatan ini ke warga sekitar.`,
+    },
+  ];
+  const pick = presets[(Math.max(1, slideIndex) - 1) % presets.length];
+  return {
+    badgeText: pick.badgeText,
+    title: pick.title,
+    subtitle: pick.subtitle.slice(0, 195),
+  };
+}
+
+function isPlaceholderCarouselText(slide) {
+  if (!slide) return true;
+  const t = (slide.title || '').trim();
+  const s = (slide.subtitle || '').trim();
+  return (
+    !t ||
+    !s ||
+    /^Informasi & Layanan Terbaru/i.test(t) ||
+    /^Ringkasan Informasi untuk Warga$/i.test(t) ||
+    /^Bagikan & Ikuti Info Resmi Desa$/i.test(t) ||
+    /^Poin Informasi \d+$/i.test(t) ||
+    /^Tulis ringkasan atau detail informasi/i.test(s) ||
+    /^Isi poin informasi penting/i.test(s)
+  );
+}
+
+function syncCarouselActivityInfo(force = false) {
+  if (!state.carousel?.slides?.length) return;
+  const dateLabel = state.poster?.dateLabel || todayFormatted();
+  const topic = (state.manualTitle?.trim() || state.poster?.title || '').trim();
+  const lead = (state.manualContent?.trim() || state.poster?.subtitle || '').trim();
+  state.carousel.slides.forEach((slide, idx) => {
+    slide.dateLabel = slide.dateLabel || dateLabel;
+    if (idx === 0) {
+      if ((force || isPlaceholderCarouselText(slide)) && topic && !/^Informasi & Layanan Terbaru/i.test(topic)) {
+        slide.title = topic;
+        if (lead) slide.subtitle = lead.slice(0, 150);
+      }
+      return;
+    }
+    if (force || isPlaceholderCarouselText(slide)) {
+      const info = buildActivitySlideInfo(idx);
+      slide.badgeText = info.badgeText;
+      slide.title = info.title;
+      slide.subtitle = info.subtitle;
+    }
+  });
 }
 
 function createInitialCarousel(brandKit) {
@@ -99,9 +213,9 @@ function createInitialCarousel(brandKit) {
       {
         id: 'carousel-init-1',
         templateId: tplId,
-        badgeText: 'INFO DESA',
+        badgeText: 'KEGIATAN DESA',
         title: 'Informasi & Layanan Terbaru Desa Tobadak',
-        subtitle: 'Geser untuk melihat poin-poin penting informasi resmi desa →',
+        subtitle: 'Geser untuk melihat dokumentasi & informasi tambahan kegiatan kantor desa →',
         dateLabel,
         photoUrl: '',
         photoOffsetX: 0,
@@ -111,9 +225,9 @@ function createInitialCarousel(brandKit) {
       {
         id: 'carousel-init-2',
         templateId: tplId,
-        badgeText: 'SLIDE 02',
-        title: 'Ringkasan Informasi untuk Warga',
-        subtitle: 'Isi poin informasi penting, jadwal kegiatan, atau detail layanan publik desa di slide ini.',
+        badgeText: 'DETAIL KEGIATAN',
+        title: 'Pelaksanaan & Fokus Kegiatan',
+        subtitle: 'Dokumentasi pelaksanaan kegiatan kantor Desa Tobadak sebagai wujud pelayanan aktif dan tata kelola pemerintahan yang transparan.',
         dateLabel,
         photoUrl: '',
         photoOffsetX: 0,
@@ -123,9 +237,9 @@ function createInitialCarousel(brandKit) {
       {
         id: 'carousel-init-3',
         templateId: tplId,
-        badgeText: 'PENUTUP',
-        title: 'Bagikan & Ikuti Info Resmi Desa',
-        subtitle: 'Simpan dan bagikan postingan ini agar warga sekitar ikut mengetahui.',
+        badgeText: 'TINDAK LANJUT',
+        title: 'Sinergi & Manfaat untuk Warga',
+        subtitle: 'Setiap agenda kegiatan diarahkan untuk memperkuat koordinasi perangkat desa dan meningkatkan kualitas layanan masyarakat.',
         dateLabel,
         photoUrl: '',
         photoOffsetX: 0,
@@ -159,9 +273,17 @@ function createInitialReels() {
 const isHolidayTemplate = (tpl) =>
   tpl &&
   (tpl.category === 'Ucapan' ||
+    tpl.category === 'Ucapan / Hari Besar' ||
+    tpl.layout === 'ucapan-nasional' ||
+    tpl.layout === 'idul-fitri' ||
     tpl.layout === 'natal-elegan' ||
     tpl.layout === 'natal-hangat' ||
-    tpl.layout === 'tahun-baru');
+    tpl.layout === 'tahun-baru' ||
+    tpl.layout === 'hari-guru' ||
+    tpl.layout === 'hari-nyepi' ||
+    tpl.layout === 'hut-ri' ||
+    tpl.layout === 'sumpah-pemuda' ||
+    tpl.layout === 'hari-ibu');
 
 const state = {
   authChecking: true,
@@ -237,6 +359,15 @@ function getDisplayPoster() {
         photoOffsetX: slide.photoOffsetX ?? 0,
         photoOffsetY: slide.photoOffsetY ?? 0,
         photoZoom: slide.photoZoom ?? 1,
+        umkmTag: slide.umkmTag ?? state.poster.umkmTag,
+        umkmLocation: slide.umkmLocation ?? state.poster.umkmLocation,
+        umkmCta: slide.umkmCta ?? state.poster.umkmCta,
+        agendaTime: slide.agendaTime ?? state.poster.agendaTime,
+        agendaLocation: slide.agendaLocation ?? state.poster.agendaLocation,
+        agendaInvite: slide.agendaInvite ?? state.poster.agendaInvite,
+        greetingMoment: slide.greetingMoment ?? state.poster.greetingMoment,
+        greetingSign: slide.greetingSign ?? state.poster.greetingSign,
+        greetingHope: slide.greetingHope ?? state.poster.greetingHope,
       };
     }
   }
@@ -256,7 +387,7 @@ function updateDesignContent(patch) {
     }
     const slide = state.carousel.slides[getSafeSlideIdx()];
     if (slide) {
-      const slideKeys = ['templateId', 'badgeText', 'title', 'subtitle', 'dateLabel', 'photoUrl', 'photoOffsetX', 'photoOffsetY', 'photoZoom'];
+      const slideKeys = ['templateId', 'badgeText', 'title', 'subtitle', 'dateLabel', 'photoUrl', 'photoOffsetX', 'photoOffsetY', 'photoZoom', 'umkmTag', 'umkmLocation', 'umkmCta', 'agendaTime', 'agendaLocation', 'agendaInvite', 'greetingMoment', 'greetingSign', 'greetingHope'];
       for (const k of slideKeys) {
         if (k in patch) slide[k] = patch[k];
       }
@@ -336,7 +467,7 @@ async function loadPermanentConfig() {
 }
 
 function clearSession(auto = false) {
-  authFetch(`/api/session/${encodeURIComponent(state.sessionId)}`, { method: 'DELETE' }).catch(() => {});
+  authFetch(`/api/session/${encodeURIComponent(state.sessionId)}`, { method: 'DELETE' }).catch(() => { });
   state.reels.slides.forEach((s) => {
     if (s.mediaUrl && s.mediaUrl.startsWith('blob:')) URL.revokeObjectURL(s.mediaUrl);
   });
@@ -388,9 +519,8 @@ function renderLoginView() {
         ${state.authError ? `<div class="mb-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">${escapeHtml(state.authError)}</div>` : ''}
 
         <form id="auth-form" class="space-y-3">
-          ${
-            state.authMode === 'register'
-              ? `
+          ${state.authMode === 'register'
+      ? `
             <div>
               <label class="${cls.label}">Nama Lengkap</label>
               <input class="${cls.input}" name="name" placeholder="Nama operator desa" required />
@@ -404,13 +534,13 @@ function renderLoginView() {
               <input class="${cls.input}" type="email" name="email" placeholder="admin@tobadak.desa.id" required />
             </div>
           `
-              : `
+      : `
             <div>
               <label class="${cls.label}">Username atau Email</label>
               <input class="${cls.input}" name="identifier" placeholder="admin atau email" required />
             </div>
           `
-          }
+    }
           <div>
             <label class="${cls.label}">Password</label>
             <input class="${cls.input}" type="password" name="password" placeholder="••••••••" required />
@@ -437,14 +567,14 @@ function renderStep1Source() {
 
   const aiFields = state.aiContent
     ? [
-        { key: 'posterTitle', label: 'Judul Konten', rows: 2 },
-        { key: 'posterSubtitle', label: 'Subjudul', rows: 2 },
-        { key: 'newsSummary', label: 'Ringkasan Berita', rows: 3 },
-        { key: 'captionInstagram', label: 'Caption Instagram', rows: 5 },
-        { key: 'captionFacebook', label: 'Caption Facebook', rows: 5 },
-        { key: 'photoCaption', label: 'Keterangan Foto', rows: 2 },
-        { key: 'hashtags', label: 'Hashtag', rows: 2 },
-      ]
+      { key: 'posterTitle', label: 'Judul Konten', rows: 2 },
+      { key: 'posterSubtitle', label: 'Subjudul', rows: 2 },
+      { key: 'newsSummary', label: 'Ringkasan Berita', rows: 3 },
+      { key: 'captionInstagram', label: 'Caption Instagram', rows: 5 },
+      { key: 'captionFacebook', label: 'Caption Facebook', rows: 5 },
+      { key: 'photoCaption', label: 'Keterangan Foto', rows: 2 },
+      { key: 'hashtags', label: 'Hashtag', rows: 2 },
+    ]
     : [];
 
   return `
@@ -459,15 +589,15 @@ function renderStep1Source() {
         </div>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           ${goals
-            .map(
-              (g) => `
+      .map(
+        (g) => `
             <button type="button" class="${optionCardCls(state.contentGoal === g.id)}" data-action="set-goal" data-goal="${g.id}">
               <div class="text-sm font-bold text-[#093b6e]">${g.title}</div>
               <div class="mt-1 text-xs text-slate-500">${g.desc}</div>
             </button>
           `
-            )
-            .join('')}
+      )
+      .join('')}
         </div>
       </div>
 
@@ -485,53 +615,86 @@ function renderStep1Source() {
             </div>
           </div>
 
-          ${
-            state.sourceTab === 'crawl'
-              ? `
+          ${state.sourceTab === 'crawl'
+      ? `
             <div class="${cls.subBox} flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold text-slate-500">Sumber Website Desa Otomatis</div>
                 <div class="text-sm font-extrabold text-[#093b6e]">${escapeHtml(targetCrawlUrl.replace(/^https?:\/\//, ''))}</div>
               </div>
               <button type="button" class="${cls.btnPrimary}" data-action="run-radar" ${state.crawling ? 'disabled' : ''}>
-                ${state.crawling ? 'Menjalankan Radar...' : 'Jalankan Radar'}
+                ${state.crawling
+          ? `<span class="inline-flex items-center gap-2">
+                      <svg class="h-3.5 w-3.5 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                      </svg>
+                      <span>Menjalankan Radar...</span>
+                    </span>`
+          : 'Jalankan Radar'}
               </button>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-              <span>Mendukung WordPress REST API, RSS Feed, &amp; HTML Artikel.</span>
-              <button type="button" class="${cls.btnOutline}" data-action="load-sample">Muat Contoh Artikel</button>
-            </div>
+            ${state.crawling
+          ? `
+              <div class="rounded-xl border border-[#0088cc]/25 bg-sky-50/70 p-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="relative flex h-8 w-8 shrink-0 items-center justify-center">
+                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0088cc]/40"></span>
+                    <span class="relative inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#0088cc]">
+                      <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                    </span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold text-[#093b6e]">Radar sedang memindai artikel terbaru...</div>
+                    <div class="truncate text-[11px] text-slate-500">Mengambil berita dari ${escapeHtml(targetCrawlUrl.replace(/^https?:\/\//, ''))}</div>
+                  </div>
+                </div>
+                <div class="mt-3 space-y-2 animate-pulse">
+                  <div class="rounded-lg border border-sky-200/70 bg-white/80 p-2.5">
+                    <div class="h-3 w-3/4 rounded bg-slate-200"></div>
+                    <div class="mt-1.5 h-2.5 w-1/2 rounded bg-slate-100"></div>
+                  </div>
+                  <div class="rounded-lg border border-sky-200/70 bg-white/80 p-2.5">
+                    <div class="h-3 w-2/3 rounded bg-slate-200"></div>
+                    <div class="mt-1.5 h-2.5 w-5/12 rounded bg-slate-100"></div>
+                  </div>
+                </div>
+              </div>
+            `
+          : ''
+        }
 
             ${state.crawlError ? `<div class="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700">${escapeHtml(state.crawlError)}</div>` : ''}
-            ${state.crawlMethod ? `<div class="text-xs font-bold text-emerald-700">Sumber: ${escapeHtml(state.crawlMethod)} (${state.crawledArticles.length} artikel)</div>` : ''}
+            ${!state.crawling && state.crawlMethod ? `<div class="text-xs font-bold text-emerald-700">Sumber: ${escapeHtml(state.crawlMethod)} (${state.crawledArticles.length} artikel)</div>` : ''}
 
-            <div class="max-h-64 space-y-2 overflow-y-auto pr-1">
+            ${!state.crawling
+          ? `<div class="max-h-64 space-y-2 overflow-y-auto pr-1">
               ${state.crawledArticles
-                .map(
-                  (art) => `
+            .map(
+              (art) => `
                 <button type="button" class="${optionCardCls(state.selectedArticle?.id === art.id)}" data-action="pick-article" data-id="${escapeHtml(art.id)}">
                   <div class="text-xs font-bold text-[#093b6e]">${escapeHtml(art.title)}</div>
                   <div class="mt-1 text-[11px] text-slate-500">${escapeHtml(art.date || '')} • ${escapeHtml((art.excerpt || '').slice(0, 110))}</div>
                 </button>
               `
-                )
-                .join('')}
-            </div>
+            )
+            .join('')}
+            </div>`
+          : ''}
           `
-              : ''
-          }
+      : ''
+    }
 
-          ${
-            state.sourceTab === 'ucapan'
-              ? `
+          ${state.sourceTab === 'ucapan'
+      ? `
             <div class="space-y-3">
               <div class="flex flex-wrap gap-1.5">
                 ${COMMEMORATIVE_PRESETS.map(
-                  (p, i) => `
+        (p, i) => `
                   <button type="button" class="${cls.btnOutline}" data-action="pick-preset" data-idx="${i}">${escapeHtml(p.label)}</button>
                 `
-                ).join('')}
+      ).join('')}
               </div>
               <div>
                 <label class="${cls.label}">Nama Tokoh / Pengucap</label>
@@ -539,8 +702,8 @@ function renderStep1Source() {
               </div>
             </div>
           `
-              : ''
-          }
+      : ''
+    }
 
           <div>
             <label class="${cls.label}">${state.sourceTab === 'ucapan' ? 'Nama Peringatan / Hari Besar' : 'Judul Materi / Berita'}</label>
@@ -590,19 +753,18 @@ function renderStep1Source() {
             ${state.aiContent?.provider ? `<span class="rounded-full bg-[#e0f2fe] px-3 py-1 text-xs font-bold text-[#0369a1]">${escapeHtml(state.aiContent.provider)}</span>` : ''}
           </div>
 
-          ${
-            !state.aiContent
-              ? `
+          ${!state.aiContent
+      ? `
             <div class="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-[#f8fafd] p-8 text-center">
               <div class="text-sm font-bold text-[#093b6e]">Belum ada konten yang di-generate</div>
               <div class="mt-1 max-w-sm text-xs text-slate-500">Pilih artikel dari Radar Berita atau isi materi manual di sebelah kiri, lalu klik <strong>Generate AI</strong>.</div>
             </div>
           `
-              : `
+      : `
             <div class="space-y-3">
               ${aiFields
-                .map(
-                  (f) => `
+        .map(
+          (f) => `
                 <div>
                   <div class="mb-1 flex items-center justify-between">
                     <label class="text-xs font-bold text-slate-600">${f.label}</label>
@@ -613,8 +775,8 @@ function renderStep1Source() {
                   <textarea class="${cls.input}" rows="${f.rows}" data-ai-field="${f.key}">${escapeHtml(state.aiContent[f.key] || '')}</textarea>
                 </div>
               `
-                )
-                .join('')}
+        )
+        .join('')}
               <div class="flex justify-end pt-2">
                 <button type="button" class="${cls.btnPrimary} px-5 py-2.5 text-sm" data-action="go-step" data-step="design">
                   Lanjut Edit &amp; Preview →
@@ -622,7 +784,7 @@ function renderStep1Source() {
               </div>
             </div>
           `
-          }
+    }
         </div>
       </div>
     </div>
@@ -640,15 +802,15 @@ function renderModeSwitcher() {
       <label class="${cls.label}">Mode Desain Konten</label>
       <div class="grid gap-2 sm:grid-cols-3">
         ${modes
-          .map(
-            (m) => `
+      .map(
+        (m) => `
           <button type="button" class="${optionCardCls(state.designMode === m.id)}" data-action="design-mode" data-mode="${m.id}">
             <div class="text-xs font-bold text-[#093b6e]">${m.title}</div>
             <div class="text-[11px] text-slate-500">${m.desc}</div>
           </button>
         `
-          )
-          .join('')}
+      )
+      .join('')}
       </div>
     </div>
   `;
@@ -673,18 +835,18 @@ function renderReelsEmbedded() {
             <label class="${cls.label}">Gaya Template Reels</label>
             <div class="grid grid-cols-3 gap-2">
               ${[
-                { id: 'berita-cepat', label: 'Berita Cepat' },
-                { id: 'sorotan-kegiatan', label: 'Sorotan Kegiatan' },
-                { id: 'pengumuman-singkat', label: 'Pengumuman' },
-              ]
-                .map(
-                  (t) => `
+      { id: 'berita-cepat', label: 'Berita Cepat' },
+      { id: 'sorotan-kegiatan', label: 'Sorotan Kegiatan' },
+      { id: 'pengumuman-singkat', label: 'Pengumuman' },
+    ]
+      .map(
+        (t) => `
                 <button type="button" class="${optionCardCls(state.reels.templateStyle === t.id)}" data-action="reels-style" data-style="${t.id}">
                   <div class="text-xs font-bold text-[#093b6e]">${t.label}</div>
                 </button>
               `
-                )
-                .join('')}
+      )
+      .join('')}
             </div>
           </div>
 
@@ -693,16 +855,14 @@ function renderReelsEmbedded() {
             <label class="flex items-center gap-2"><input type="checkbox" class="accent-[#0088cc]" id="reels-show-outro" ${state.reels.showOutro ? 'checked' : ''} /> Tampilkan Outro</label>
           </div>
 
-          ${
-            state.reels.showIntro
-              ? `<div><label class="${cls.label}">Teks Intro Hook</label><input class="${cls.input}" id="reels-intro-hook" value="${escapeHtml(state.reels.introHook)}" /></div>`
-              : ''
-          }
-          ${
-            state.reels.showOutro
-              ? `<div><label class="${cls.label}">Teks Outro CTA</label><input class="${cls.input}" id="reels-outro-cta" value="${escapeHtml(state.reels.outroCta)}" /></div>`
-              : ''
-          }
+          ${state.reels.showIntro
+      ? `<div><label class="${cls.label}">Teks Intro Hook</label><input class="${cls.input}" id="reels-intro-hook" value="${escapeHtml(state.reels.introHook)}" /></div>`
+      : ''
+    }
+          ${state.reels.showOutro
+      ? `<div><label class="${cls.label}">Teks Outro CTA</label><input class="${cls.input}" id="reels-outro-cta" value="${escapeHtml(state.reels.outroCta)}" /></div>`
+      : ''
+    }
 
           <label class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-slate-300 bg-[#f8fafd] px-3 py-3 text-xs font-bold text-[#093b6e] transition hover:border-[#0088cc]">
             + Upload Foto / Video ke Slide Reels
@@ -711,8 +871,8 @@ function renderReelsEmbedded() {
 
           <div class="space-y-3">
             ${state.reels.slides
-              .map(
-                (s, i) => `
+      .map(
+        (s, i) => `
               <div class="${cls.subBox} space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <button type="button" class="${i === state.reelsPreviewIdx ? cls.btnPrimary : cls.btnOutline}" data-action="reels-select-slide" data-idx="${i}">
@@ -733,8 +893,8 @@ function renderReelsEmbedded() {
                 </div>
               </div>
             `
-              )
-              .join('')}
+      )
+      .join('')}
           </div>
         </div>
 
@@ -755,13 +915,12 @@ function renderReelsEmbedded() {
           </div>
 
           <div class="relative mx-auto flex aspect-[9/16] w-full max-w-[300px] flex-col justify-between overflow-hidden rounded-3xl border-4 border-slate-800 bg-slate-950 shadow-2xl" style="background:linear-gradient(160deg, ${escapeHtml(state.brandKit.colors.primary)}, ${escapeHtml(state.brandKit.colors.secondary)});font-family:'${escapeHtml(state.brandKit.fontFamily || 'Open Sans')}',sans-serif">
-            ${
-              activeSlide?.mediaUrl
-                ? activeSlide.mediaType === 'video'
-                  ? `<video src="${escapeHtml(activeSlide.mediaUrl)}" autoplay loop muted playsinline class="absolute inset-0 h-full w-full object-cover"></video>`
-                  : `<img src="${escapeHtml(resolveCorsSafeImageUrl(activeSlide.mediaUrl))}" alt="" class="absolute inset-0 h-full w-full object-cover" />`
-                : ''
-            }
+            ${activeSlide?.mediaUrl
+      ? activeSlide.mediaType === 'video'
+        ? `<video src="${escapeHtml(activeSlide.mediaUrl)}" autoplay loop muted playsinline class="absolute inset-0 h-full w-full object-cover"></video>`
+        : `<img src="${escapeHtml(resolveCorsSafeImageUrl(activeSlide.mediaUrl))}" alt="" class="absolute inset-0 h-full w-full object-cover" />`
+      : ''
+    }
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent"></div>
             <div class="relative z-10 m-2.5 flex items-center justify-between gap-2">
               <div class="flex items-center gap-1">
@@ -786,22 +945,21 @@ function renderReelsEmbedded() {
               </div>
               <div class="mt-3 flex gap-1">
                 ${state.reels.slides
-                  .map(
-                    (_, i) =>
-                      `<div class="h-1 flex-1 rounded-full ${i === state.reelsPreviewIdx ? 'bg-emerald-400' : 'bg-white/30'}"></div>`
-                  )
-                  .join('')}
+      .map(
+        (_, i) =>
+          `<div class="h-1 flex-1 rounded-full ${i === state.reelsPreviewIdx ? 'bg-emerald-400' : 'bg-white/30'}"></div>`
+      )
+      .join('')}
               </div>
             </div>
           </div>
 
-          ${
-            state.reelsExporting
-              ? `<div class="text-center text-xs font-semibold text-[#093b6e]">${escapeHtml(state.reelsStatus)} (${state.reelsProgress}%)</div>`
-              : state.reelsBlob
-                ? `<div class="text-center text-xs font-bold text-emerald-700">Video siap (${(state.reelsBlob.size / 1024 / 1024).toFixed(2)} MB • ${state.reelsExt.toUpperCase()})</div>`
-                : ''
-          }
+          ${state.reelsExporting
+      ? `<div class="text-center text-xs font-semibold text-[#093b6e]">${escapeHtml(state.reelsStatus)} (${state.reelsProgress}%)</div>`
+      : state.reelsBlob
+        ? `<div class="text-center text-xs font-bold text-emerald-700">Video siap (${(state.reelsBlob.size / 1024 / 1024).toFixed(2)} MB • ${state.reelsExt.toUpperCase()})</div>`
+        : ''
+    }
         </div>
       </div>
     </div>
@@ -817,7 +975,7 @@ function renderStep2Design() {
   const tpl = getCurrentTemplate();
   const preset = PLATFORM_PRESETS[dp.platform] || PLATFORM_PRESETS.ig_feed;
   const safeIdx = getSafeSlideIdx();
-  const masterTemplates = state.templates.filter((t) => !isHolidayTemplate(t));
+  const masterTemplates = state.templates.filter((t) => !isHolidayTemplate(t) || t.inMasterDir);
   const holidayTemplates = state.templates.filter(isHolidayTemplate);
   const visibleTemplates = state.templateDir === 'ucapan' ? holidayTemplates : masterTemplates;
 
@@ -834,9 +992,8 @@ function renderStep2Design() {
 
         ${renderModeSwitcher()}
 
-        ${
-          state.designMode === 'carousel'
-            ? `
+        ${state.designMode === 'carousel'
+      ? `
           <div class="${cls.subBox} space-y-3 border-[#0088cc]/30">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <strong class="text-xs text-[#093b6e]">Slide Carousel (${safeIdx + 1} / ${state.carousel.slides.length})</strong>
@@ -851,12 +1008,12 @@ function renderStep2Design() {
 
             <div class="flex flex-wrap gap-1.5">
               ${state.carousel.slides
-                .map(
-                  (s, i) => `
+        .map(
+          (s, i) => `
                 <button type="button" class="rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${i === safeIdx ? 'border-[#0088cc] bg-[#0088cc] text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-[#0088cc]'}" data-action="car-select" data-idx="${i}">Slide ${i + 1}</button>
               `
-                )
-                .join('')}
+        )
+        .join('')}
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-[11px]">
@@ -864,29 +1021,35 @@ function renderStep2Design() {
                 <input type="checkbox" class="accent-[#0088cc]" id="car-show-num" ${state.carousel.showSlideNumber ? 'checked' : ''} />
                 Tampilkan Nomor Slide (01/${String(state.carousel.slides.length).padStart(2, '0')})
               </label>
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="font-bold text-[#0088cc] hover:underline" data-action="car-auto-info">Auto Info Slide 2+</button>
                 <button type="button" class="font-bold text-[#0088cc] hover:underline" data-action="car-sync-tpl">Samakan Template</button>
                 ${dp.photoUrl ? `<button type="button" class="font-bold text-emerald-700 hover:underline" data-action="car-sync-photo">Samakan Foto</button>` : ''}
               </div>
             </div>
+
+            <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#0088cc]/50 bg-white px-3 py-2 text-[11px] font-bold text-[#093b6e] transition hover:bg-sky-50">
+              <span>📷 Upload Banyak Foto Kegiatan Sekaligus (Otomatis Isi Slide 1, 2, 3...)</span>
+              <input type="file" accept="image/*" multiple id="carousel-multi-photo" class="hidden" />
+            </label>
           </div>
         `
-            : ''
-        }
+      : ''
+    }
 
         <div>
           <label class="${cls.label}">Resolusi Platform Tujuan</label>
           <div class="grid grid-cols-2 gap-2">
             ${Object.values(PLATFORM_PRESETS)
-              .map(
-                (p) => `
+      .map(
+        (p) => `
               <button type="button" class="${optionCardCls(dp.platform === p.id)}" data-action="set-platform" data-platform="${p.id}">
                 <div class="text-xs font-bold text-[#093b6e]">${p.label}</div>
                 <div class="text-[11px] text-slate-500">${p.aspectLabel}</div>
               </button>
             `
-              )
-              .join('')}
+      )
+      .join('')}
           </div>
         </div>
 
@@ -894,19 +1057,19 @@ function renderStep2Design() {
           <label class="${cls.label}">Direktori Template Desain</label>
           <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-[#dadff1] bg-[#f8fafd] p-1">
             <button type="button" class="rounded-lg py-2 text-xs font-bold transition ${state.templateDir === 'master' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="tpl-dir" data-dir="master">Template Master (${masterTemplates.length})</button>
-            <button type="button" class="rounded-lg py-2 text-xs font-bold transition ${state.templateDir === 'ucapan' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="tpl-dir" data-dir="ucapan">Ucapan Hari Raya (${holidayTemplates.length})</button>
+            <button type="button" class="rounded-lg py-2 text-xs font-bold transition ${state.templateDir === 'ucapan' ? 'bg-[#0088cc] text-white shadow-sm' : 'text-slate-600 hover:text-[#093b6e]'}" data-action="tpl-dir" data-dir="ucapan">Ucapan / Hari Besar (${holidayTemplates.length})</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             ${visibleTemplates
-              .map(
-                (t) => `
+      .map(
+        (t) => `
               <button type="button" class="${optionCardCls(dp.templateId === t.id)}" data-action="set-template" data-id="${escapeHtml(t.id)}">
                 <div class="text-xs font-bold text-[#093b6e]">${escapeHtml(t.name)}</div>
                 <div class="text-[11px] text-slate-500">${escapeHtml(t.category)}</div>
               </button>
             `
-              )
-              .join('')}
+      )
+      .join('')}
           </div>
         </div>
 
@@ -915,18 +1078,16 @@ function renderStep2Design() {
             <span class="text-xs font-extrabold text-[#093b6e]">
               ${state.designMode === 'carousel' ? `Konten Slide ${safeIdx + 1} (${safeIdx === 0 ? 'Cover' : 'Isi'})` : 'Teks & Foto'}
             </span>
-            ${
-              state.designMode === 'carousel'
-                ? `<span class="text-[11px] font-semibold text-[#0088cc]">${tpl?.layout === 'galeri-kegiatan' && safeIdx > 0 ? 'Slide 2+ hanya menampilkan foto' : 'Isi teks berbeda tiap slide'}</span>`
-                : ''
-            }
+            ${state.designMode === 'carousel'
+      ? `<span class="text-[11px] font-semibold text-[#0088cc]">${tpl?.layout === 'galeri-kegiatan' && safeIdx > 0 ? 'Slide 2+ hanya menampilkan foto' : 'Isi teks berbeda tiap slide'}</span>`
+      : ''
+    }
           </div>
 
-          ${
-            state.designMode === 'carousel' && tpl?.layout === 'galeri-kegiatan' && safeIdx > 0
-              ? `<div class="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-[11px] text-sky-900">Template <strong>Galeri Kegiatan</strong> hanya menampilkan keterangan teks di <strong>Slide 1</strong>. Slide ${safeIdx + 1} otomatis menampilkan <strong>foto kegiatan saja</strong> (dengan header &amp; footer Pemdes).</div>`
-              : ''
-          }
+          ${state.designMode === 'carousel' && tpl?.layout === 'galeri-kegiatan' && safeIdx > 0
+      ? `<div class="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-[11px] text-sky-900">Template <strong>Galeri Kegiatan</strong> hanya menampilkan keterangan teks di <strong>Slide 1</strong>. Slide ${safeIdx + 1} otomatis menampilkan <strong>foto kegiatan saja</strong> (dengan header &amp; footer Pemdes).</div>`
+      : ''
+    }
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
@@ -949,14 +1110,112 @@ function renderStep2Design() {
             <textarea class="${cls.input}" rows="${state.designMode === 'carousel' ? 4 : 2}" data-design-input="subtitle">${escapeHtml(dp.subtitle)}</textarea>
           </div>
 
+          ${tpl?.layout === 'split-frame'
+      ? `
+            <div class="${cls.subBox} space-y-2.5 border-[#ffc91b]/60">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-[#093b6e]">Info Potensi &amp; UMKM (Interaktif)</span>
+                <span class="text-[10px] font-semibold text-[#0088cc]">Preset Cepat</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="umkm-preset" data-kind="kuliner">Kuliner Desa</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="umkm-preset" data-kind="wisata">Wisata Lokal</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="umkm-preset" data-kind="bumdes">Produk BUMDes</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="umkm-preset" data-kind="kerajinan">Kerajinan</button>
+              </div>
+              <div>
+                <label class="${cls.label}">Tag Sorotan / Harga (di Pojok Foto)</label>
+                <input class="${cls.input}" data-design-input="umkmTag" value="${escapeHtml(dp.umkmTag || '')}" placeholder="Misal: MULAI RP 15.000 / PRODUK UNGGULAN" />
+              </div>
+              <div>
+                <label class="${cls.label}">Info Lokasi / Jam Buka</label>
+                <input class="${cls.input}" data-design-input="umkmLocation" value="${escapeHtml(dp.umkmLocation || '')}" placeholder="Misal: Dusun Tobadak • 08.00–17.00 WITA" />
+              </div>
+              <div>
+                <label class="${cls.label}">Tombol Aksi / Kontak Pemesanan (CTA)</label>
+                <input class="${cls.input}" data-design-input="umkmCta" value="${escapeHtml(dp.umkmCta || '')}" placeholder="Misal: Pesan via WA 08xx-xxxx-xxxx" />
+              </div>
+            </div>
+          `
+      : ''
+    }
+
+          ${tpl?.layout === 'full-bleed'
+      ? `
+            <div class="${cls.subBox} space-y-2.5 border-[#0088cc]/40">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-[#093b6e]">Detail Agenda &amp; Kegiatan (Warga)</span>
+                <span class="text-[10px] font-semibold text-[#0088cc]">Preset Cepat</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="agenda-preset" data-kind="bakti">Kerja Bakti</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="agenda-preset" data-kind="musdes">Musyawarah Desa</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="agenda-preset" data-kind="posyandu">Posyandu</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="agenda-preset" data-kind="lomba">Lomba / Acara</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="${cls.label}">Waktu Pelaksanaan</label>
+                  <input class="${cls.input}" data-design-input="agendaTime" value="${escapeHtml(dp.agendaTime || '')}" placeholder="08.00 WITA – Selesai" />
+                </div>
+                <div>
+                  <label class="${cls.label}">Lokasi Kegiatan</label>
+                  <input class="${cls.input}" data-design-input="agendaLocation" value="${escapeHtml(dp.agendaLocation || '')}" placeholder="Balai Desa Tobadak" />
+                </div>
+              </div>
+              <div>
+                <label class="${cls.label}">Ajakan / Sasaran Warga</label>
+                <input class="${cls.input}" data-design-input="agendaInvite" value="${escapeHtml(dp.agendaInvite || '')}" placeholder="Terbuka untuk Seluruh Warga Desa" />
+              </div>
+            </div>
+          `
+      : ''
+    }
+
+          ${isHolidayTemplate(tpl)
+      ? `
+            <div class="${cls.subBox} space-y-2.5 border-[#ffc91b]/60">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-[#093b6e]">Detail Ucapan &amp; Hari Besar (Interaktif)</span>
+                <span class="text-[10px] font-semibold text-[#0088cc]">Preset Cepat</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="nasional">Hari Besar Nasional</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="idulfitri">Idul Fitri</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="natal">Hari Natal</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="tahunbaru">Tahun Baru</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="hutri">HUT RI</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="hariguru">Hari Guru</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="nyepi">Nyepi</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="pemuda">Sumpah Pemuda</button>
+                <button type="button" class="${cls.btnOutline} py-1 text-[11px]" data-action="ucapan-preset" data-kind="hariibu">Hari Ibu</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="${cls.label}">Label Momen / Tanggal Singkat</label>
+                  <input class="${cls.input}" data-design-input="greetingMoment" value="${escapeHtml(dp.greetingMoment || '')}" placeholder="Misal: 25 DES • NATAL" />
+                </div>
+                <div>
+                  <label class="${cls.label}">Atas Nama / Pengirim</label>
+                  <input class="${cls.input}" data-design-input="greetingSign" value="${escapeHtml(dp.greetingSign || '')}" placeholder="Kepala Desa & Perangkat Desa" />
+                </div>
+              </div>
+              <div>
+                <label class="${cls.label}">Doa / Harapan Masyarakat (Pita Bawah)</label>
+                <input class="${cls.input}" data-design-input="greetingHope" value="${escapeHtml(dp.greetingHope || '')}" placeholder="Misal: Semoga damai, sehat, & sejahtera selalu menyertai kita semua" />
+              </div>
+            </div>
+          `
+      : ''
+    }
+
           <label class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-slate-300 bg-[#f8fafd] px-3 py-2.5 text-xs font-bold text-[#093b6e] transition hover:border-[#0088cc]">
             ${state.designMode === 'carousel' ? `Ganti Foto Slide ${safeIdx + 1} (Sementara)` : 'Ganti Foto Konten (Sementara)'}
             <input type="file" accept="image/*" id="design-photo-upload" class="hidden" />
           </label>
 
-          ${
-            dp.photoUrl
-              ? `
+          ${dp.photoUrl
+      ? `
             <div class="${cls.subBox} space-y-2.5">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-[#093b6e]">Atur Posisi &amp; Zoom Foto</span>
@@ -981,8 +1240,8 @@ function renderStep2Design() {
               </div>
             </div>
           `
-              : ''
-          }
+      : ''
+    }
         </div>
 
         <div class="space-y-3 border-t border-slate-200 pt-4">
@@ -1024,44 +1283,41 @@ function renderStep2Design() {
             <h2 class="${cls.title}">${escapeHtml(preset.label)} (${escapeHtml(preset.aspectLabel)})</h2>
           </div>
           <div class="flex flex-wrap gap-2">
-            ${
-              state.designMode === 'carousel'
-                ? `<button type="button" class="${cls.btnGold}" data-action="dl-car-zip" ${state.exportBusy === 'car-zip' ? 'disabled' : ''}>${state.exportBusy === 'car-zip' ? 'Memproses...' : 'Unduh Semua Slide (.ZIP)'}</button>`
-                : ''
-            }
+            ${state.designMode === 'carousel'
+      ? `<button type="button" class="${cls.btnGold}" data-action="dl-car-zip" ${state.exportBusy === 'car-zip' ? 'disabled' : ''}>${state.exportBusy === 'car-zip' ? 'Memproses...' : 'Unduh Semua Slide (.ZIP)'}</button>`
+      : ''
+    }
             <button type="button" class="${cls.btnPrimary}" data-action="dl-png">${state.designMode === 'carousel' ? 'Slide PNG' : 'Unduh PNG'}</button>
             <button type="button" class="${cls.btnOutline}" data-action="dl-jpg">${state.designMode === 'carousel' ? 'Slide JPG' : 'Unduh JPG'}</button>
           </div>
         </div>
 
-        ${
-          state.designMode === 'carousel'
-            ? `
+        ${state.designMode === 'carousel'
+      ? `
           <div class="${cls.subBox} flex items-center justify-between py-2">
             <button type="button" class="${cls.btnOutline}" data-action="car-prev" ${safeIdx === 0 ? 'disabled' : ''}>◀ Prev</button>
             <div class="flex items-center gap-1.5">
               ${state.carousel.slides
-                .map(
-                  (_, i) => `<button type="button" class="h-2.5 rounded-full transition-all ${i === safeIdx ? 'w-6 bg-[#0088cc]' : 'w-2.5 bg-slate-300 hover:bg-slate-400'}" data-action="car-select" data-idx="${i}" aria-label="Slide ${i + 1}"></button>`
-                )
-                .join('')}
+        .map(
+          (_, i) => `<button type="button" class="h-2.5 rounded-full transition-all ${i === safeIdx ? 'w-6 bg-[#0088cc]' : 'w-2.5 bg-slate-300 hover:bg-slate-400'}" data-action="car-select" data-idx="${i}" aria-label="Slide ${i + 1}"></button>`
+        )
+        .join('')}
               <span class="ml-2 text-xs font-bold text-[#093b6e]">Slide ${safeIdx + 1} / ${state.carousel.slides.length}</span>
             </div>
             <button type="button" class="${cls.btnOutline}" data-action="car-next" ${safeIdx >= state.carousel.slides.length - 1 ? 'disabled' : ''}>Next ▶</button>
           </div>
         `
-            : ''
-        }
+      : ''
+    }
 
         <canvas
           id="design-canvas"
           class="block h-auto w-full rounded-xl shadow-lg ${dp.platform === 'ig_story' ? 'mx-auto max-w-[400px]' : ''} ${dp.photoUrl ? 'cursor-grab touch-none active:cursor-grabbing' : ''}"
         ></canvas>
-        ${
-          dp.photoUrl
-            ? `<p class="text-center text-[11px] text-slate-500">Tips: Klik &amp; geser langsung pada preview foto atau gunakan panel <strong>Atur Posisi &amp; Zoom Foto</strong> di kiri.</p>`
-            : ''
-        }
+        ${dp.photoUrl
+      ? `<p class="text-center text-[11px] text-slate-500">Tips: Klik &amp; geser langsung pada preview foto atau gunakan panel <strong>Atur Posisi &amp; Zoom Foto</strong> di kiri.</p>`
+      : ''
+    }
       </div>
     </div>
   `;
@@ -1186,11 +1442,11 @@ function render() {
       <div class="bg-[#052240]/90">
         <div class="mx-auto flex max-w-7xl gap-1.5 overflow-x-auto px-4 py-2">
           ${navSteps
-            .map(
-              (s) =>
-                `<button type="button" class="shrink-0 rounded-md px-4 py-2 text-xs font-bold uppercase tracking-wide transition ${state.step === s.id ? 'bg-[#ffc91b] text-[#093b6e] shadow-sm' : 'text-[#dadff1] hover:bg-[#0088cc] hover:text-white'}" data-action="go-step" data-step="${s.id}">${s.label}</button>`
-            )
-            .join('')}
+      .map(
+        (s) =>
+          `<button type="button" class="shrink-0 rounded-md px-4 py-2 text-xs font-bold uppercase tracking-wide transition ${state.step === s.id ? 'bg-[#ffc91b] text-[#093b6e] shadow-sm' : 'text-[#dadff1] hover:bg-[#0088cc] hover:text-white'}" data-action="go-step" data-step="${s.id}">${s.label}</button>`
+      )
+      .join('')}
         </div>
       </div>
     </header>
@@ -1359,12 +1615,67 @@ function bindAppEvents() {
               s.photoZoom = 1;
             }
           });
+          syncCarouselActivityInfo(false);
         } else {
-          updateDesignContent({ photoUrl: url, photoOffsetX: 0, photoOffsetY: 0, photoZoom: 1 });
+          const curIdx = getSafeSlideIdx();
+          const curSlide = state.carousel.slides[curIdx];
+          if (state.designMode === 'carousel' && curIdx > 0 && isPlaceholderCarouselText(curSlide)) {
+            const info = buildActivitySlideInfo(curIdx);
+            updateDesignContent({ photoUrl: url, photoOffsetX: 0, photoOffsetY: 0, photoZoom: 1, ...info });
+          } else {
+            updateDesignContent({ photoUrl: url, photoOffsetX: 0, photoOffsetY: 0, photoZoom: 1 });
+          }
         }
         render();
       };
       reader.readAsDataURL(file);
+    });
+  }
+
+  const carMultiPhoto = document.getElementById('carousel-multi-photo');
+  if (carMultiPhoto) {
+    carMultiPhoto.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 10);
+      if (!files.length) return;
+      const readAsDataUrl = (f) =>
+        new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(typeof r.result === 'string' ? r.result : '');
+          r.onerror = () => resolve('');
+          r.readAsDataURL(f);
+        });
+      const urls = (await Promise.all(files.map(readAsDataUrl))).filter(Boolean);
+      if (!urls.length) return;
+
+      const curSlide = state.carousel.slides[getSafeSlideIdx()];
+      const baseTplId = curSlide?.templateId || state.poster.templateId || 'pemdes-editorial';
+      const dateLabel = state.poster.dateLabel || todayFormatted();
+
+      urls.forEach((url, idx) => {
+        if (idx < state.carousel.slides.length) {
+          state.carousel.slides[idx].photoUrl = url;
+          state.carousel.slides[idx].photoOffsetX = 0;
+          state.carousel.slides[idx].photoOffsetY = 0;
+          state.carousel.slides[idx].photoZoom = 1;
+        } else {
+          const info = buildActivitySlideInfo(idx);
+          state.carousel.slides.push({
+            id: `slide-${Date.now()}-${idx}`,
+            templateId: baseTplId,
+            badgeText: info.badgeText,
+            title: info.title,
+            subtitle: info.subtitle,
+            dateLabel,
+            photoUrl: url,
+            photoOffsetX: 0,
+            photoOffsetY: 0,
+            photoZoom: 1,
+          });
+        }
+      });
+      syncCarouselActivityInfo(false);
+      state.carousel.activeIndex = Math.min(state.carousel.slides.length - 1, urls.length > 1 ? 1 : 0);
+      render();
     });
   }
 
@@ -1548,6 +1859,9 @@ async function handleAction(el) {
 
   if (action === 'go-step') {
     state.step = el.dataset.step;
+    if (state.step === 'design' && state.designMode === 'carousel') {
+      syncCarouselActivityInfo(false);
+    }
     if (state.step === 'export') await drawDesignCanvas(offscreenCanvas);
     render();
     return;
@@ -1567,7 +1881,7 @@ async function handleAction(el) {
     return;
   }
   if (action === 'logout') {
-    authFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    authFetch('/api/auth/logout', { method: 'POST' }).catch(() => { });
     clearAuthToken();
     state.authUser = null;
     render();
@@ -1576,7 +1890,10 @@ async function handleAction(el) {
 
   if (action === 'set-goal') {
     state.contentGoal = el.dataset.goal;
-    if (state.contentGoal === 'carousel') state.designMode = 'carousel';
+    if (state.contentGoal === 'carousel') {
+      state.designMode = 'carousel';
+      syncCarouselActivityInfo(false);
+    }
     else if (state.contentGoal === 'reels') state.designMode = 'reels';
     else if (state.contentGoal === 'poster') state.designMode = 'single';
     render();
@@ -1635,6 +1952,17 @@ async function handleAction(el) {
     if (preset) {
       state.manualTitle = preset.title;
       state.manualContent = preset.message;
+      if (preset.templateId) {
+        state.templateDir = 'ucapan';
+        updateDesignContent({
+          templateId: preset.templateId,
+          badgeText: preset.badgeText || 'UCAPAN RESMI',
+          title: preset.title,
+          subtitle: preset.message,
+          greetingMoment: preset.moment || '',
+          greetingHope: preset.hope || '',
+        });
+      }
       render();
     }
     return;
@@ -1733,6 +2061,9 @@ async function handleAction(el) {
 
   if (action === 'design-mode') {
     state.designMode = el.dataset.mode;
+    if (state.designMode === 'carousel') {
+      syncCarouselActivityInfo(false);
+    }
     stopReelsPlayer();
     state.reelsPlaying = false;
     render();
@@ -1813,6 +2144,164 @@ async function handleAction(el) {
     render();
     return;
   }
+  if (action === 'umkm-preset') {
+    const presets = {
+      kuliner: {
+        badgeText: 'KULINER DESA',
+        umkmTag: 'MULAI RP 15.000',
+        umkmLocation: 'Pasar Rakyat Tobadak • 07.00–17.00',
+        umkmCta: 'Pesan Sekarang via WA UMKM Desa',
+      },
+      wisata: {
+        badgeText: 'WISATA DESA',
+        umkmTag: 'DESTINASI UNGGULAN',
+        umkmLocation: 'Kec. Tobadak • Buka Setiap Hari',
+        umkmCta: 'Kunjungi & Dukung Wisata Lokal',
+      },
+      bumdes: {
+        badgeText: 'BUMDES TOBADAK',
+        umkmTag: 'KUALITAS TERJAMIN',
+        umkmLocation: 'Gerai BUMDes Tobadak • 08.00–16.00',
+        umkmCta: 'Hubungi Pengurus BUMDes Tobadak',
+      },
+      kerajinan: {
+        badgeText: 'KARYA WARGA',
+        umkmTag: 'HANDMADE ASLI DESA',
+        umkmLocation: 'Sentra UMKM Tobadak',
+        umkmCta: 'Info Pemesanan & Katalog Produk',
+      },
+    };
+    const p = presets[el.dataset.kind];
+    if (p) {
+      updateDesignContent(p);
+      render();
+    }
+    return;
+  }
+  if (action === 'agenda-preset') {
+    const presets = {
+      bakti: {
+        badgeText: 'KERJA BAKTI',
+        agendaTime: 'Minggu, 07.00 WITA – Selesai',
+        agendaLocation: 'Lingkungan Dusun Desa Tobadak',
+        agendaInvite: 'Mari Bergotong Royong Menjaga Kebersihan Desa!',
+      },
+      musdes: {
+        badgeText: 'MUSYAWARAH DESA',
+        agendaTime: '09.00 WITA – Selesai',
+        agendaLocation: 'Aula Kantor Desa Tobadak',
+        agendaInvite: 'Kehadiran Tokoh & Perwakilan Warga Sangat Diharapkan',
+      },
+      posyandu: {
+        badgeText: 'POSYANDU DESA',
+        agendaTime: '08.00 – 12.00 WITA',
+        agendaLocation: 'Poskesdes / Balai Posyandu Tobadak',
+        agendaInvite: 'Gratis untuk Balita, Ibu Hamil, & Lansia • Bawa Buku KIA',
+      },
+      lomba: {
+        badgeText: 'ACARA WARGA',
+        agendaTime: '15.00 WITA – Selesai',
+        agendaLocation: 'Lapangan Utama Desa Tobadak',
+        agendaInvite: 'Gratis & Terbuka untuk Umum • Ajak Keluarga!',
+      },
+    };
+    const p = presets[el.dataset.kind];
+    if (p) {
+      updateDesignContent(p);
+      render();
+    }
+    return;
+  }
+  if (action === 'ucapan-preset') {
+    const shortVillage = (state.brandKit.villageName || 'Desa Tobadak').replace(/^Pemerintah\s+/i, '');
+    const presets = {
+      nasional: {
+        templateId: 'ucapan-hari-besar',
+        badgeText: 'HARI BESAR NASIONAL',
+        greetingMoment: 'PERINGATAN RESMI',
+        greetingSign: `Kepala Desa & Perangkat ${shortVillage}`,
+        greetingHope: 'Bersatu, Bergotong Royong, & Maju Bersama Masyarakat Desa',
+      },
+      idulfitri: {
+        templateId: 'idul-fitri',
+        badgeText: 'SELAMAT IDUL FITRI',
+        title: 'Selamat Hari Raya Idul Fitri',
+        subtitle: 'Taqabbalallahu minna wa minkum. Semoga kebersamaan, silaturahmi, dan keberkahan senantiasa menyertai seluruh warga.',
+        greetingMoment: '1 SYAWAL • IDUL FITRI',
+        greetingSign: `Pemerintah & Masyarakat ${shortVillage}`,
+        greetingHope: 'Minal Aidin Wal Faizin, Mohon Maaf Lahir dan Batin',
+      },
+      natal: {
+        templateId: 'natal-elegan',
+        badgeText: 'SELAMAT NATAL',
+        title: 'Selamat Hari Raya Natal',
+        subtitle: 'Semoga kasih, kedamaian, dan sukacita Natal membawa berkat serta keharmonisan bagi seluruh warga desa.',
+        greetingMoment: '25 DES • NATAL',
+        greetingSign: `Kepala Desa & Perangkat ${shortVillage}`,
+        greetingHope: 'Semoga Damai, Kasih, & Sukacita Natal Menyertai Warga Desa',
+      },
+      tahunbaru: {
+        templateId: 'tahun-baru',
+        badgeText: 'TAHUN BARU',
+        title: 'Selamat Tahun Baru 2027',
+        subtitle: 'Mari melangkah bersama dengan semangat baru untuk mewujudkan desa yang lebih maju, mandiri, dan sejahtera.',
+        greetingMoment: '01 JAN • TAHUN BARU',
+        greetingSign: `Pemerintah & BPD ${shortVillage}`,
+        greetingHope: 'Langkah Baru Menuju Desa Semakin Maju, Mandiri & Sejahtera',
+      },
+      hutri: {
+        templateId: 'hut-ri',
+        badgeText: 'DIRGAHAYU RI',
+        title: 'Dirgahayu Republik Indonesia',
+        subtitle: 'Terus kobarkan semangat gotong royong dan persatuan untuk pembangunan desa dan Indonesia yang semakin maju.',
+        greetingMoment: '17 AGUSTUS • HUT RI',
+        greetingSign: `Kepala Desa & Warga ${shortVillage}`,
+        greetingHope: 'Merdeka! Desa Bersatu, Warga Berdaya, Indonesia Maju',
+      },
+      hariguru: {
+        templateId: 'hari-guru',
+        badgeText: 'HARI GURU NASIONAL',
+        title: 'Selamat Hari Guru Nasional',
+        subtitle: 'Terima kasih atas dedikasi dan pengabdian para guru yang terus mencerdaskan generasi penerus bangsa di desa kita.',
+        greetingMoment: '25 NOV • HARI GURU',
+        greetingSign: `Kepala Desa & Masyarakat ${shortVillage}`,
+        greetingHope: 'Guru Hebat, Generasi Cerdas, Desa Semakin Maju',
+      },
+      nyepi: {
+        templateId: 'hari-nyepi',
+        badgeText: 'SELAMAT HARI NYEPI',
+        title: 'Hari Raya Nyepi Tahun Baru Saka',
+        subtitle: 'Selamat melaksanakan Catur Brata Penyepian bagi umat Hindu. Semoga kedamaian dan ketenteraman senantiasa menyertai kita semua.',
+        greetingMoment: 'TAHUN BARU SAKA',
+        greetingSign: `Kepala Desa & Warga ${shortVillage}`,
+        greetingHope: 'Kedamaian Hati, Harmoni Alam, & Ketenteraman Bersama',
+      },
+      pemuda: {
+        templateId: 'sumpah-pemuda',
+        badgeText: 'SUMPAH PEMUDA',
+        title: 'Selamat Hari Sumpah Pemuda',
+        subtitle: 'Bersatu, bangkit, dan berkarya! Pemuda desa adalah motor penggerak inovasi dan masa depan pembangunan desa.',
+        greetingMoment: '28 OKT • SUMPAH PEMUDA',
+        greetingSign: `Pemdes & Karang Taruna ${shortVillage}`,
+        greetingHope: 'Pemuda Desa Bersatu, Bangkit, Kreatif, & Berdaya Saing',
+      },
+      hariibu: {
+        templateId: 'hari-ibu',
+        badgeText: 'SELAMAT HARI IBU',
+        title: 'Selamat Hari Ibu',
+        subtitle: 'Penghargaan setinggi-tingginya untuk seluruh ibu hebat yang menjadi tiang keluarga dan penggerak kehidupan bermasyarakat.',
+        greetingMoment: '22 DES • HARI IBU',
+        greetingSign: `Pemerintah & PKK ${shortVillage}`,
+        greetingHope: 'Terima Kasih Ibu Hebat, Pilar Keluarga & Cahaya Desa',
+      },
+    };
+    const p = presets[el.dataset.kind];
+    if (p) {
+      updateDesignContent(p);
+      render();
+    }
+    return;
+  }
 
   if (action === 'car-select') {
     state.carousel.activeIndex = Number(el.dataset.idx);
@@ -1832,13 +2321,14 @@ async function handleAction(el) {
   if (action === 'car-add') {
     if (state.carousel.slides.length >= 10) return;
     const cur = state.carousel.slides[getSafeSlideIdx()];
-    const num = state.carousel.slides.length + 1;
+    const nextIdx = state.carousel.slides.length;
+    const info = buildActivitySlideInfo(nextIdx);
     state.carousel.slides.push({
       id: `slide-${Date.now()}`,
       templateId: cur?.templateId || state.poster.templateId,
-      badgeText: `SLIDE ${num}`,
-      title: `Poin Informasi ${num}`,
-      subtitle: 'Tulis ringkasan atau detail informasi untuk slide ini.',
+      badgeText: info.badgeText,
+      title: info.title,
+      subtitle: info.subtitle,
       dateLabel: state.poster.dateLabel,
       photoUrl: cur?.photoUrl || '',
       photoOffsetX: 0,
@@ -1846,6 +2336,11 @@ async function handleAction(el) {
       photoZoom: 1,
     });
     state.carousel.activeIndex = state.carousel.slides.length - 1;
+    render();
+    return;
+  }
+  if (action === 'car-auto-info') {
+    syncCarouselActivityInfo(true);
     render();
     return;
   }

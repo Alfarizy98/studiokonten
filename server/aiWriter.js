@@ -40,10 +40,10 @@ Kembalikan HANYA JSON valid (tanpa markdown code fence) dengan struktur persis b
   "photoCaption": "Keterangan foto singkat untuk dokumentasi / alt text",
   "carouselConcept": {
     "slides": [
-      { "badgeText": "INFO DESA", "title": "Judul cover carousel menarik (maks 9 kata)", "subtitle": "Kalimat pengantar singkat pemancing rasa ingin tahu (12-18 kata)" },
-      { "badgeText": "SLIDE 02", "title": "Subjudul spesifik bagian 1 berita (3-6 kata)", "subtitle": "Paragraf isi slide 2 yang menjelaskan fakta utama pertama secara lengkap (20-32 kata, berbeda dari slide lain)" },
-      { "badgeText": "SLIDE 03", "title": "Subjudul spesifik bagian 2 berita (3-6 kata)", "subtitle": "Paragraf isi slide 3 yang menjelaskan detail lanjutan atau konteks berbeda (20-32 kata, berbeda dari slide lain)" },
-      { "badgeText": "SLIDE 04", "title": "Subjudul penutup / ajakan (3-6 kata)", "subtitle": "Paragraf penutup atau harapan/ajakan interaksi untuk warga desa (18-28 kata)" }
+      { "badgeText": "KEGIATAN DESA", "title": "Judul utama kegiatan kantor/desa (maks 9 kata)", "subtitle": "Ringkasan pembuka kegiatan yang menjelaskan agenda utama secara singkat (12-18 kata)" },
+      { "badgeText": "DETAIL KEGIATAN", "title": "Tujuan & fokus kegiatan (3-6 kata)", "subtitle": "Informasi tambahan kegiatan slide 2: latar belakang, tujuan pelaksanaan, dan pihak/unsur yang terlibat (20-32 kata)" },
+      { "badgeText": "PELAKSANAAN", "title": "Jalannya kegiatan & poin penting (3-6 kata)", "subtitle": "Informasi tambahan kegiatan slide 3: rangkaian acara, lokasi/waktu, atau hasil pembahasan utama kegiatan (20-32 kata)" },
+      { "badgeText": "TINDAK LANJUT", "title": "Manfaat & harapan untuk warga (3-6 kata)", "subtitle": "Informasi tambahan kegiatan slide 4: tindak lanjut pemerintah desa, manfaat bagi masyarakat, serta ajakan dukungan (18-28 kata)" }
     ]
   },
   "reelsConcept": {
@@ -314,24 +314,24 @@ function generateSmartLocalFallback(input) {
   const carouselConcept = {
     slides: [
       {
-        badgeText: 'INFO DESA',
+        badgeText: 'KEGIATAN DESA',
         title: posterTitle,
         subtitle: (sentences[0] || newsSummary).slice(0, 125),
       },
       {
-        badgeText: 'SLIDE 02',
-        title: 'Fokus & Latar Belakang',
-        subtitle: (sentences[0] || newsSummary).slice(0, 175),
+        badgeText: 'DETAIL KEGIATAN',
+        title: 'Tujuan & Fokus Kegiatan',
+        subtitle: (sentences[0] || `Dokumentasi ${title} oleh jajaran ${shortVillage} sebagai bagian dari pelayanan aktif dan tata kelola desa.`).slice(0, 175),
       },
       {
-        badgeText: 'SLIDE 03',
-        title: 'Detail Pelaksanaan',
-        subtitle: (sentences[1] || sentences[0] || `Informasi resmi dari ${villageName} untuk mendukung pelayanan dan pembangunan desa.`).slice(0, 175),
+        badgeText: 'PELAKSANAAN',
+        title: 'Rangkaian & Poin Pembahasan',
+        subtitle: (sentences[1] || `Pelaksanaan ${title} berjalan tertib bersama perangkat ${shortVillage} untuk menyelaraskan program kerja dan kebutuhan warga.`).slice(0, 175),
       },
       {
-        badgeText: 'SLIDE 04',
-        title: `Harapan & Dukungan Warga`,
-        subtitle: (sentences[2] || `Mari bersama mendukung program ${shortVillage}. Simpan & bagikan informasi ini kepada warga sekitar!`).slice(0, 175),
+        badgeText: 'TINDAK LANJUT',
+        title: 'Manfaat & Harapan Warga',
+        subtitle: (sentences[2] || `Hasil kegiatan ${shortVillage} ini ditindaklanjuti demi peningkatan kualitas layanan publik dan kesejahteraan masyarakat.`).slice(0, 175),
       },
     ],
   };
