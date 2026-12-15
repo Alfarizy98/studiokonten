@@ -39,6 +39,17 @@ function sanitizeUser(user) {
   };
 }
 
+function resolveInitialAdminPassword() {
+  const fromEnv = (process.env.ADMIN_PASSWORD || '').trim();
+  if (fromEnv) return fromEnv;
+  const generated = crypto.randomBytes(9).toString('base64url');
+  console.warn(
+    `[auth] ADMIN_PASSWORD tidak diatur. Password awal akun "admin" dibuat acak: ${generated}\n` +
+      '[auth] Simpan password ini sekarang; ganti dengan: npm run reset-password -- admin <password-baru>'
+  );
+  return generated;
+}
+
 function readUsers() {
   ensureDir();
   if (!fs.existsSync(USERS_FILE)) {
@@ -49,7 +60,7 @@ function readUsers() {
         username: 'admin',
         email: 'admin@tobadak.desa.id',
         role: 'Admin Media Pemdes Tobadak',
-        passwordHash: hashPassword('tobadak2026'),
+        passwordHash: hashPassword(resolveInitialAdminPassword()),
         createdAt: new Date().toISOString(),
       },
     ];
@@ -95,6 +106,24 @@ function issueToken(userId) {
   tokens[token] = { userId, expiresAt: now + TOKEN_TTL_MS };
   writeTokens(tokens);
   return token;
+}
+
+export function resetUserPassword(identifier, newPassword) {
+  const id = String(identifier || '').trim().toLowerCase();
+  if (String(newPassword || '').length < 6) {
+    return { ok: false, error: 'Password minimal 6 karakter.' };
+  }
+  const users = readUsers();
+  const user = users.find((u) => u.username.toLowerCase() === id || u.email.toLowerCase() === id);
+  if (!user) return { ok: false, error: `Akun "${identifier}" tidak ditemukan.` };
+  user.passwordHash = hashPassword(newPassword);
+  writeUsers(users);
+  const tokens = readTokens();
+  for (const [t, entry] of Object.entries(tokens)) {
+    if (entry?.userId === user.id) delete tokens[t];
+  }
+  writeTokens(tokens);
+  return { ok: true, user: sanitizeUser(user) };
 }
 
 export function loginUser({ identifier, password }) {

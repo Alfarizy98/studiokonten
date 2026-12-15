@@ -29,25 +29,13 @@ export async function safeParseJson(res) {
     }
 }
 function getLocalUsers() {
-    const defaultAdmin = {
-        id: 'user-admin-1',
-        name: 'Operator Desa Tobadak',
-        username: 'admin',
-        email: 'admin@tobadak.desa.id',
-        role: 'Admin Media Pemdes Tobadak',
-        password: 'tobadak2026',
-    };
+    // Mode statis (tanpa backend): akun hanya tersimpan di browser ini dan harus didaftarkan sendiri.
     try {
-        const raw = localStorage.getItem(LOCAL_USERS_KEY);
-        if (!raw) {
-            localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify([defaultAdmin]));
-            return [defaultAdmin];
-        }
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) && parsed.length > 0 ? parsed : [defaultAdmin];
+        const parsed = JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
     }
     catch {
-        return [defaultAdmin];
+        return [];
     }
 }
 function toPublicUser(u) {

@@ -5,9 +5,10 @@
   "description": "AI Content Generator Studio untuk Operator Desa (Native HTML/CSS/JS + Node.js HTTP)",
   "type": "module",
   "scripts": {
-    "dev": "node --watch server/index.js",
-    "start": "node server/index.js",
-    "preview": "node server/index.js"
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "preview": "node --env-file-if-exists=.env server/index.js",
+    "reset-password": "node --env-file-if-exists=.env server/resetPassword.js"
   },
   "dependencies": {
     "cheerio": "^1.0.0",
