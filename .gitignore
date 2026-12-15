@@ -13,3 +13,8 @@ dist/
 *.log
 .DS_Store
 Thumbs.db
+
+# Data runtime sensitif (akun, token login, API key)
+storage/permanent/users.json
+storage/permanent/auth-tokens.json
+storage/permanent/settings.json
