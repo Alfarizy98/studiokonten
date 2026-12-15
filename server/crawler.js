@@ -1,36 +1,21 @@
 import * as cheerio from 'cheerio';
+import { assertPublicUrl, safeFetch } from './safeFetch.js';
 
 const USER_AGENT =
   'Mozilla/5.0 (compatible; StudioKontenDesaTobadak/1.0; +https://tobadak.desa.id)';
 
-export function isBlockedInternalHost(hostname) {
-  const h = (hostname || '').toLowerCase();
-  if (
-    h === 'localhost' ||
-    h === '127.0.0.1' ||
-    h === '0.0.0.0' ||
-    h === '::1' ||
-    h.endsWith('.local') ||
-    h.startsWith('10.') ||
-    h.startsWith('192.168.') ||
-    h.startsWith('169.254.') ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)
-  ) {
-    return true;
-  }
-  return false;
-}
-
 function normalizeUrl(input) {
-  const trimmed = (input || '').trim();
+  const trimmed = typeof input === 'string' ? input.trim() : '';
   if (!trimmed) throw new Error('URL website desa wajib diisi.');
-  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  const parsed = new URL(withProto);
-  if (!['http:', 'https:'].includes(parsed.protocol)) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
     throw new Error('Protokol URL harus http atau https.');
   }
-  if (isBlockedInternalHost(parsed.hostname)) {
-    throw new Error('URL jaringan internal/lokal tidak diizinkan.');
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed;
+  try {
+    parsed = new URL(withProto);
+  } catch {
+    throw new Error('Format URL tidak valid.');
   }
   return parsed.href;
 }
@@ -57,21 +42,15 @@ function extractFirstImageFromHtml(html, baseUrl) {
   }
 }
 
-async function fetchWithTimeout(url, timeoutMs = 10000, accept = '*/*') {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept: accept,
-      },
-    });
-    return res;
-  } finally {
-    clearTimeout(timer);
-  }
+function fetchWithTimeout(url, timeoutMs = 10000, accept = '*/*') {
+  return safeFetch(url, {
+    timeoutMs,
+    maxBytes: 5 * 1024 * 1024,
+    headers: {
+      'User-Agent': USER_AGENT,
+      Accept: accept,
+    },
+  });
 }
 
 async function tryWordPressRestApi(origin) {
@@ -317,7 +296,7 @@ async function tryHtmlScrape(targetUrl, origin) {
 
 export async function crawlVillageWebsite(rawUrl) {
   const targetUrl = normalizeUrl(rawUrl);
-  const parsed = new URL(targetUrl);
+  const parsed = await assertPublicUrl(targetUrl);
   const origin = parsed.origin;
 
   // 1. WordPress REST API

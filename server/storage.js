@@ -303,12 +303,16 @@ export function getBrandKit() {
 }
 
 export function saveBrandKit(data) {
+  const current = getBrandKit();
+  const incomingColors =
+    data?.colors && typeof data.colors === 'object' && !Array.isArray(data.colors) ? data.colors : {};
   const merged = {
-    ...getBrandKit(),
+    ...current,
     ...data,
     colors: {
       ...DEFAULT_BRAND_KIT.colors,
-      ...(data?.colors || {}),
+      ...(current.colors || {}),
+      ...incomingColors,
     },
   };
   return writeJson('brand-kit.json', merged);

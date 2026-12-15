@@ -1816,6 +1816,10 @@ function bindAppEvents() {
         state.poster.fontFamily = saved.fontFamily;
         state.poster.primaryColor = saved.colors.primary;
         state.poster.accentColor = saved.colors.accent;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        window.alert(err.error || 'Gagal menyimpan Brand Kit.');
+        return;
       }
       state.pendingBrandLogos = { regencyLogo: '', villageLogo: '' };
       state.openModal = null;
@@ -1847,6 +1851,10 @@ function bindAppEvents() {
         state.settings = await res.json();
         state.sessionExpiresAt = Date.now() + (state.settings.sessionTtlMinutes || 60) * 60 * 1000;
         state.minutesLeft = state.settings.sessionTtlMinutes || 60;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        window.alert(err.error || 'Gagal menyimpan pengaturan.');
+        return;
       }
       state.openModal = null;
       render();

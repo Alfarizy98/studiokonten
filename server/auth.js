@@ -29,6 +29,11 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(keyBuf, derived);
 }
 
+// Akun admin bawaan ("admin") atau akun yang diberi isAdmin: true di users.json.
+export function isAdminUser(user) {
+  return Boolean(user && (user.isAdmin === true || user.username === 'admin'));
+}
+
 function sanitizeUser(user) {
   return {
     id: user.id,
@@ -36,6 +41,7 @@ function sanitizeUser(user) {
     username: user.username,
     email: user.email,
     role: user.role,
+    isAdmin: isAdminUser(user),
   };
 }
 
@@ -60,6 +66,7 @@ function readUsers() {
         username: 'admin',
         email: 'admin@tobadak.desa.id',
         role: 'Admin Media Pemdes Tobadak',
+        isAdmin: true,
         passwordHash: hashPassword(resolveInitialAdminPassword()),
         createdAt: new Date().toISOString(),
       },
@@ -169,7 +176,7 @@ export function registerUser({ name, username, email, password }) {
   }
 
   const users = readUsers();
-  if (users.some((u) => u.username.toLowerCase() === cleanUsername)) {
+  if (cleanUsername === 'admin' || users.some((u) => u.username.toLowerCase() === cleanUsername)) {
     return { ok: false, status: 409, error: 'Username sudah terdaftar.' };
   }
   if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
@@ -222,14 +229,4 @@ export function extractBearerToken(req) {
     return header.slice(7).trim();
   }
   return '';
-}
-
-export function requireAuth(req, res, next) {
-  const token = extractBearerToken(req);
-  const user = getUserByToken(token);
-  if (!user) {
-    return res.status(401).json({ error: 'Silakan login terlebih dahulu.' });
-  }
-  req.authUser = user;
-  next();
 }

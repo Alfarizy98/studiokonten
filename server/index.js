@@ -13,8 +13,9 @@ import {
   saveSettings,
   setSessionCache,
 } from './storage.js';
-import { crawlVillageWebsite, isBlockedInternalHost } from './crawler.js';
+import { crawlVillageWebsite } from './crawler.js';
 import { generateAiContent } from './aiWriter.js';
+import { safeFetch } from './safeFetch.js';
 import {
   extractBearerToken,
   getUserByToken,
@@ -22,6 +23,49 @@ import {
   registerUser,
   revokeToken,
 } from './auth.js';
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const API_KEY_FIELDS = ['geminiApiKey', 'openaiApiKey'];
+
+function maskApiKey(key) {
+  return key ? `••••••••${String(key).slice(-4)}` : '';
+}
+
+// API key tidak pernah dikirim utuh ke browser; hanya versi tersamar.
+function publicSettings(settings) {
+  const out = { ...settings };
+  for (const field of API_KEY_FIELDS) out[field] = maskApiKey(settings[field]);
+  return out;
+}
+
+// Nilai tersamar yang dikirim balik dari form berarti "jangan ubah key yang tersimpan".
+function mergeIncomingSettings(current, incoming) {
+  const next = { ...incoming };
+  for (const field of API_KEY_FIELDS) {
+    if (!(field in next) || next[field] === maskApiKey(current[field])) {
+      next[field] = current[field];
+    } else {
+      next[field] = typeof next[field] === 'string' ? next[field].trim() : '';
+    }
+  }
+  if ('sessionTtlMinutes' in next) {
+    const ttl = Number(next.sessionTtlMinutes);
+    next.sessionTtlMinutes = Number.isFinite(ttl) ? Math.min(Math.max(Math.round(ttl), 5), 1440) : 60;
+  }
+  return next;
+}
+
+function requireAdmin(user) {
+  if (!user?.isAdmin) {
+    throw new HttpError(403, 'Hanya admin yang dapat mengubah pengaturan ini.');
+  }
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -94,7 +138,7 @@ function readJsonBody(req) {
     req.on('data', (chunk) => {
       total += chunk.length;
       if (total > MAX_BODY_BYTES) {
-        reject(new Error('Payload terlalu besar (maksimal 15 MB).'));
+        reject(new HttpError(413, 'Payload terlalu besar (maksimal 15 MB).'));
         req.destroy();
         return;
       }
@@ -102,11 +146,16 @@ function readJsonBody(req) {
     });
     req.on('end', () => {
       if (chunks.length === 0) return resolve({});
+      let parsed;
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8')));
+        parsed = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
       } catch {
-        reject(new Error('Format JSON tidak valid.'));
+        return reject(new HttpError(400, 'Format JSON tidak valid.'));
       }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return reject(new HttpError(400, 'Body permintaan harus berupa objek JSON.'));
+      }
+      resolve(parsed);
     });
     req.on('error', reject);
   });
@@ -160,21 +209,30 @@ async function handleApi(req, res, urlObj) {
     const targetUrl = searchParams.get('url');
     if (!targetUrl) return sendText(res, 400, 'Missing url');
     try {
-      const parsed = new URL(targetUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol) || isBlockedInternalHost(parsed.hostname)) {
+      let parsed;
+      try {
+        parsed = new URL(targetUrl);
+      } catch {
+        return sendText(res, 400, 'Invalid URL');
+      }
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
         return sendText(res, 400, 'Invalid or blocked URL');
       }
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-      const upstream = await fetch(parsed.href, {
-        signal: controller.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; StudioKontenDesaTobadak/1.0)' },
-      });
-      clearTimeout(timer);
-      if (!upstream.ok) return sendText(res, upstream.status, 'Image fetch failed');
-      const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+      let upstream;
+      try {
+        upstream = await safeFetch(parsed.href, {
+          timeoutMs: 10000,
+          maxBytes: 10 * 1024 * 1024,
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; StudioKontenDesaTobadak/1.0)' },
+        });
+      } catch (err) {
+        if (err?.code === 'EBLOCKED') return sendText(res, 400, 'Invalid or blocked URL');
+        throw err;
+      }
+      if (!upstream.ok) return sendText(res, 502, 'Image fetch failed');
+      const contentType = String(upstream.headers['content-type'] || 'image/jpeg');
       if (!contentType.startsWith('image/')) return sendText(res, 400, 'Not an image');
-      const buffer = Buffer.from(await upstream.arrayBuffer());
+      const buffer = upstream.body;
       res.writeHead(200, {
         'Content-Type': contentType,
         'Content-Length': buffer.length,
@@ -195,13 +253,21 @@ async function handleApi(req, res, urlObj) {
   // Permanent Brand Kit
   if (pathname === '/api/permanent/brand-kit') {
     if (method === 'GET') return sendJson(res, 200, getBrandKit());
-    if (method === 'PUT') return sendJson(res, 200, saveBrandKit(await readJsonBody(req)));
+    if (method === 'PUT') {
+      requireAdmin(user);
+      return sendJson(res, 200, saveBrandKit(await readJsonBody(req)));
+    }
   }
 
   // Permanent Settings
   if (pathname === '/api/permanent/settings') {
-    if (method === 'GET') return sendJson(res, 200, getSettings());
-    if (method === 'PUT') return sendJson(res, 200, saveSettings(await readJsonBody(req)));
+    if (method === 'GET') return sendJson(res, 200, publicSettings(getSettings()));
+    if (method === 'PUT') {
+      requireAdmin(user);
+      const incoming = await readJsonBody(req);
+      const saved = saveSettings(mergeIncomingSettings(getSettings(), incoming));
+      return sendJson(res, 200, publicSettings(saved));
+    }
   }
 
   // Permanent Master Templates
@@ -223,6 +289,7 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (method === 'DELETE' && pathname.startsWith('/api/permanent/templates/')) {
+    requireAdmin(user);
     const id = decodeURIComponent(pathname.slice('/api/permanent/templates/'.length));
     const filtered = getMasterTemplates().filter((t) => t.id !== id);
     saveMasterTemplates(filtered);
@@ -267,8 +334,8 @@ async function handleApi(req, res, urlObj) {
 
   // AI Writer
   if (method === 'POST' && pathname === '/api/ai/generate') {
+    const body = await readJsonBody(req);
     try {
-      const body = await readJsonBody(req);
       const settings = getSettings();
       const brandKit = getBrandKit();
       const result = await generateAiContent(
@@ -324,7 +391,16 @@ const server = http.createServer(async (req, res) => {
 
     sendText(res, 404, 'Not Found');
   } catch (err) {
-    sendJson(res, 500, { error: err?.message || 'Terjadi kesalahan internal server.' });
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
+    if (err instanceof HttpError) {
+      sendJson(res, err.status, { error: err.message });
+      return;
+    }
+    console.error(err);
+    sendJson(res, 500, { error: 'Terjadi kesalahan internal server.' });
   }
 });
 

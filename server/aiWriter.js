@@ -349,7 +349,21 @@ function generateSmartLocalFallback(input) {
   };
 }
 
-export async function generateAiContent(input, settings = {}) {
+const TEXT_FIELDS = ['title', 'content', 'date', 'villageName', 'regencyName', 'tone', 'contentType', 'leaderName'];
+
+// Pastikan semua kolom teks benar-benar string (angka diubah, tipe lain dibuang).
+function normalizeInput(raw) {
+  const input = raw && typeof raw === 'object' ? { ...raw } : {};
+  for (const field of TEXT_FIELDS) {
+    const value = input[field];
+    if (typeof value === 'number' || typeof value === 'boolean') input[field] = String(value);
+    else if (typeof value !== 'string') delete input[field];
+  }
+  return input;
+}
+
+export async function generateAiContent(rawInput, settings = {}) {
+  const input = normalizeInput(rawInput);
   const geminiKey = settings.geminiApiKey || process.env.GEMINI_API_KEY || '';
   const openaiKey = settings.openaiApiKey || process.env.OPENAI_API_KEY || '';
   const provider = settings.aiProvider || 'auto';
