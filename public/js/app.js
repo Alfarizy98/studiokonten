@@ -293,7 +293,7 @@ const state = {
   authBusy: false,
 
   sessionId: getOrCreateSessionId(),
-  step: 'source',
+  step: 'goal',
   contentGoal: 'paket',
   designMode: 'single',
   templateDir: 'master',
@@ -314,6 +314,7 @@ const state = {
   manualDate: new Date().toISOString().slice(0, 10),
   manualContent: '',
   manualPhoto: '',
+  manualPhotos: [],
   leaderName: 'Kepala Desa Tobadak',
   tone: 'informatif-ramah',
   generating: false,
@@ -481,6 +482,7 @@ function clearSession(auto = false) {
   state.manualTitle = '';
   state.manualContent = '';
   state.manualPhoto = '';
+  state.manualPhotos = [];
   state.poster = createInitialPoster(state.brandKit, state.settings);
   state.designMode = 'single';
   state.carousel = createInitialCarousel(state.brandKit);
@@ -489,7 +491,7 @@ function clearSession(auto = false) {
   state.reelsPlaying = false;
   state.sessionExpiresAt = Date.now() + (state.settings.sessionTtlMinutes || 60) * 60 * 1000;
   state.minutesLeft = state.settings.sessionTtlMinutes || 60;
-  state.step = 'source';
+  state.step = 'goal';
   render();
   if (auto) {
     alert('Batas waktu sesi sementara berakhir. Semua data sementara telah dibersihkan.');
@@ -554,16 +556,122 @@ function renderLoginView() {
   `;
 }
 
+const CONTENT_GOALS = [
+  { id: 'poster', title: 'Single Konten / Feed', desc: '1 desain PNG/JPG + Caption IG & FB' },
+  { id: 'carousel', title: 'Konten Carousel', desc: 'Multi-slide (2–10 gambar) untuk IG & FB' },
+  { id: 'reels', title: 'Video Reels', desc: 'Slideshow MP4 vertikal + Intro/Outro' },
+  { id: 'paket', title: 'Paket Lengkap', desc: 'Konten + Reels + Caption dalam 1 ZIP' },
+];
+
+const MAX_CAROUSEL_PHOTOS = 10;
+
+// Terapkan foto dari form sumber ke desain (single, carousel, reels) tanpa perlu Generate AI ulang.
+// prevPhotos = daftar foto sebelumnya, untuk mengenali slide yang masih memakai foto lama dari form.
+function applySourcePhotos(prevPhotos = []) {
+  const photos = state.manualPhotos;
+  const main = photos[0] || state.selectedArticle?.imageUrl || '';
+  state.manualPhoto = main;
+  const wasFromForm = (url) => !url || prevPhotos.includes(url);
+  const resetPhoto = (obj, url) => {
+    if (obj.photoUrl === url) return;
+    obj.photoUrl = url;
+    obj.photoOffsetX = 0;
+    obj.photoOffsetY = 0;
+    obj.photoZoom = 1;
+  };
+
+  if (wasFromForm(state.poster.photoUrl)) resetPhoto(state.poster, main);
+
+  const slides = state.carousel.slides;
+  if (state.contentGoal === 'carousel' && photos.length) {
+    const baseTplId = slides[0]?.templateId || state.poster.templateId || 'pemdes-editorial';
+    const dateLabel = state.poster.dateLabel || todayFormatted();
+    while (slides.length < Math.min(photos.length, MAX_CAROUSEL_PHOTOS)) {
+      const idx = slides.length;
+      const info = buildActivitySlideInfo(idx);
+      slides.push({
+        id: `slide-${Date.now()}-${idx}`,
+        templateId: baseTplId,
+        badgeText: info.badgeText,
+        title: info.title,
+        subtitle: info.subtitle,
+        dateLabel,
+        photoUrl: '',
+        photoOffsetX: 0,
+        photoOffsetY: 0,
+        photoZoom: 1,
+      });
+    }
+  }
+  slides.forEach((s, idx) => {
+    if (idx < photos.length && state.contentGoal === 'carousel') resetPhoto(s, photos[idx]);
+    else if (wasFromForm(s.photoUrl)) resetPhoto(s, main);
+  });
+
+  state.reels.slides.forEach((s, idx) => {
+    if (s.mediaType && s.mediaType !== 'image') return;
+    if (!s.mediaUrl || prevPhotos.includes(s.mediaUrl)) s.mediaUrl = photos[idx] || main;
+  });
+  state.reelsBlob = null;
+}
+
+function renderSourcePhotoPreview() {
+  const multi = state.contentGoal === 'carousel';
+  const all = state.manualPhotos.length ? state.manualPhotos : state.manualPhoto ? [state.manualPhoto] : [];
+  const photos = multi ? all : all.slice(0, 1);
+  if (!photos.length) return '';
+  const fromArticle = !state.manualPhotos.length;
+  return `
+    <div class="${cls.subBox}">
+      <div class="mb-2 text-[11px] font-semibold text-slate-500">
+        ${multi && !fromArticle ? `Foto Slide Carousel (${photos.length}) • urutan foto = urutan slide` : fromArticle ? 'Foto dari artikel' : 'Foto Utama'}
+      </div>
+      <div class="flex flex-wrap gap-2">
+        ${photos
+      .map(
+        (url, i) => `
+          <div class="relative h-20 w-20 overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <img src="${escapeHtml(url)}" alt="Foto ${i + 1}" class="h-full w-full object-cover" />
+            ${multi && !fromArticle ? `<span class="absolute left-1 top-1 rounded bg-[#093b6e]/80 px-1.5 text-[10px] font-bold text-white">${i + 1}</span>` : ''}
+            ${fromArticle ? '' : `<button type="button" title="Hapus foto" class="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-[11px] font-bold text-white shadow" data-action="remove-src-photo" data-idx="${i}">×</button>`}
+          </div>
+        `
+      )
+      .join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderStep0Goal() {
+  return `
+    <div class="${cls.card}">
+      <div class="${cls.cardHeader}">
+        <div>
+          <span class="${cls.eyebrow}">Langkah 1</span>
+          <h2 class="${cls.title}">Pilih Jenis Konten</h2>
+        </div>
+        <span class="rounded-full border border-[#dadff1] bg-[#f8fafd] px-3 py-1 text-[11px] font-semibold text-slate-600">Sesi Sementara • Tidak Disimpan ke DB</span>
+      </div>
+      <p class="mb-4 text-xs text-slate-500">Tentukan dulu konten apa yang ingin dibuat. Setelah memilih, Anda akan diarahkan ke pemilihan sumber konten.</p>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        ${CONTENT_GOALS.map(
+    (g) => `
+          <button type="button" class="${optionCardCls(state.contentGoal === g.id)}" data-action="set-goal" data-goal="${g.id}">
+            <div class="text-sm font-bold text-[#093b6e]">${g.title}</div>
+            <div class="mt-1 text-xs text-slate-500">${g.desc}</div>
+          </button>
+        `
+  ).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderStep1Source() {
   const rawWebsite = state.brandKit.websiteUrl || 'www.tobadak.desa.id';
   const targetCrawlUrl = /^https?:\/\//i.test(rawWebsite) ? rawWebsite : `https://${rawWebsite}`;
-
-  const goals = [
-    { id: 'poster', title: 'Single Konten / Feed', desc: '1 desain PNG/JPG + Caption IG & FB' },
-    { id: 'carousel', title: 'Konten Carousel', desc: 'Multi-slide (2–10 gambar) untuk IG & FB' },
-    { id: 'reels', title: 'Video Reels', desc: 'Slideshow MP4 vertikal + Intro/Outro' },
-    { id: 'paket', title: 'Paket Lengkap', desc: 'Konten + Reels + Caption dalam 1 ZIP' },
-  ];
+  const activeGoal = CONTENT_GOALS.find((g) => g.id === state.contentGoal) || CONTENT_GOALS[0];
 
   const aiFields = state.aiContent
     ? [
@@ -579,26 +687,13 @@ function renderStep1Source() {
 
   return `
     <div class="space-y-6">
-      <div class="${cls.card}">
-        <div class="${cls.cardHeader}">
-          <div>
-            <span class="${cls.eyebrow}">Langkah 1</span>
-            <h2 class="${cls.title}">Pilih Jenis Konten</h2>
-          </div>
-          <span class="rounded-full border border-[#dadff1] bg-[#f8fafd] px-3 py-1 text-[11px] font-semibold text-slate-600">Sesi Sementara • Tidak Disimpan ke DB</span>
+      <div class="${cls.card} flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-500">Jenis Konten Dipilih</div>
+          <div class="text-sm font-extrabold text-[#093b6e]">${activeGoal.title}</div>
+          <div class="text-xs text-slate-500">${activeGoal.desc}</div>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          ${goals
-      .map(
-        (g) => `
-            <button type="button" class="${optionCardCls(state.contentGoal === g.id)}" data-action="set-goal" data-goal="${g.id}">
-              <div class="text-sm font-bold text-[#093b6e]">${g.title}</div>
-              <div class="mt-1 text-xs text-slate-500">${g.desc}</div>
-            </button>
-          `
-      )
-      .join('')}
-        </div>
+        <button type="button" class="${cls.btnOutline}" data-action="go-step" data-step="goal">← Ganti Jenis Konten</button>
       </div>
 
       <div class="grid gap-6 lg:grid-cols-12">
@@ -731,11 +826,21 @@ function renderStep1Source() {
             <textarea class="${cls.input}" rows="4" id="src-content" placeholder="Tulis materi kegiatan atau pilih dari Radar Berita...">${escapeHtml(state.manualContent)}</textarea>
           </div>
 
+          ${renderSourcePhotoPreview()}
+
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-[#f8fafd] px-3.5 py-2 text-xs font-semibold text-[#093b6e] transition hover:border-[#0088cc]">
-              ${state.manualPhoto ? 'Ganti Foto Utama' : 'Upload Foto (Sementara)'}
-              <input type="file" accept="image/*" id="src-photo" class="hidden" />
-            </label>
+            ${(() => {
+      const multi = state.contentGoal === 'carousel';
+      const full = multi && state.manualPhotos.length >= MAX_CAROUSEL_PHOTOS;
+      const label = multi
+        ? (state.manualPhotos.length ? `+ Tambah Foto Slide (${state.manualPhotos.length}/${MAX_CAROUSEL_PHOTOS})` : `Upload Foto Slide (maks. ${MAX_CAROUSEL_PHOTOS})`)
+        : (state.manualPhoto ? 'Ganti Foto Utama' : 'Upload Foto (Sementara)');
+      return `
+            <label class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-[#f8fafd] px-3.5 py-2 text-xs font-semibold text-[#093b6e] transition ${full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-[#0088cc]'}">
+              ${label}
+              <input type="file" accept="image/*" id="src-photo" class="hidden" ${multi ? 'multiple' : ''} ${full ? 'disabled' : ''} />
+            </label>`;
+    })()}
             <button type="button" class="${cls.btnPrimary} px-5 py-2.5 text-sm" data-action="generate-ai" ${state.generating ? 'disabled' : ''}>
               ${state.generating ? 'Menghasilkan...' : '✨ Generate AI'}
             </button>
@@ -1022,9 +1127,7 @@ function renderStep2Design() {
                 Tampilkan Nomor Slide (01/${String(state.carousel.slides.length).padStart(2, '0')})
               </label>
               <div class="flex flex-wrap gap-2">
-                <button type="button" class="font-bold text-[#0088cc] hover:underline" data-action="car-auto-info">Auto Info Slide 2+</button>
-                <button type="button" class="font-bold text-[#0088cc] hover:underline" data-action="car-sync-tpl">Samakan Template</button>
-                ${dp.photoUrl ? `<button type="button" class="font-bold text-emerald-700 hover:underline" data-action="car-sync-photo">Samakan Foto</button>` : ''}
+                <button type="button" class="font-bold text-[#0088cc] hover:underline" data-action="car-auto-info">Auto Info Slide 2+</button>                ${dp.photoUrl ? `<button type="button" class="font-bold text-emerald-700 hover:underline" data-action="car-sync-photo">Samakan Foto</button>` : ''}
               </div>
             </div>
 
@@ -1414,9 +1517,10 @@ function render() {
   }
 
   const navSteps = [
-    { id: 'source', label: '1. Sumber & AI Writer' },
-    { id: 'design', label: '2. Design Konten' },
-    { id: 'export', label: '3. Download & Post' },
+    { id: 'goal', label: '1. Jenis Konten' },
+    { id: 'source', label: '2. Sumber & AI Writer' },
+    { id: 'design', label: '3. Design Konten' },
+    { id: 'export', label: '4. Download & Post' },
   ];
 
   root.innerHTML = `
@@ -1452,6 +1556,7 @@ function render() {
     </header>
 
     <main class="mx-auto max-w-7xl px-4 py-6">
+      ${state.step === 'goal' ? renderStep0Goal() : ''}
       ${state.step === 'source' ? renderStep1Source() : ''}
       ${state.step === 'design' ? renderStep2Design() : ''}
       ${state.step === 'export' ? renderStep3Export() : ''}
@@ -1531,17 +1636,27 @@ function bindAppEvents() {
 
   const srcPhoto = document.getElementById('src-photo');
   if (srcPhoto) {
-    srcPhoto.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          state.manualPhoto = reader.result;
-          render();
-        }
-      };
-      reader.readAsDataURL(file);
+    srcPhoto.addEventListener('change', async (e) => {
+      const multi = state.contentGoal === 'carousel';
+      const room = multi ? MAX_CAROUSEL_PHOTOS - state.manualPhotos.length : 1;
+      const files = Array.from(e.target.files || [])
+        .filter((f) => f.type.startsWith('image/'))
+        .slice(0, Math.max(0, room));
+      e.target.value = '';
+      if (!files.length) return;
+      const readAsDataUrl = (f) =>
+        new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(typeof r.result === 'string' ? r.result : '');
+          r.onerror = () => resolve('');
+          r.readAsDataURL(f);
+        });
+      const urls = (await Promise.all(files.map(readAsDataUrl))).filter(Boolean);
+      if (!urls.length) return;
+      const prev = [...state.manualPhotos, state.manualPhoto].filter(Boolean);
+      state.manualPhotos = multi ? [...state.manualPhotos, ...urls] : [urls[0]];
+      applySourcePhotos(prev);
+      render();
     });
   }
 
@@ -1904,7 +2019,9 @@ async function handleAction(el) {
     }
     else if (state.contentGoal === 'reels') state.designMode = 'reels';
     else if (state.contentGoal === 'poster') state.designMode = 'single';
+    state.step = 'source';
     render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
   if (action === 'source-tab') {
@@ -1950,9 +2067,17 @@ async function handleAction(el) {
       state.manualTitle = art.title;
       state.manualDate = (art.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
       state.manualContent = art.content || art.excerpt || '';
-      state.manualPhoto = art.imageUrl || '';
+      if (!state.manualPhotos.length) state.manualPhoto = art.imageUrl || '';
       render();
     }
+    return;
+  }
+  if (action === 'remove-src-photo') {
+    const idx = Number(el.dataset.idx);
+    const prev = [...state.manualPhotos, state.manualPhoto].filter(Boolean);
+    state.manualPhotos = state.manualPhotos.filter((_, i) => i !== idx);
+    applySourcePhotos(prev);
+    render();
     return;
   }
   if (action === 'pick-preset') {
@@ -2019,7 +2144,7 @@ async function handleAction(el) {
       if (isGreeting) state.poster.badgeText = 'UCAPAN RESMI';
 
       if (data.carouselConcept?.slides?.length) {
-        const tplId = state.poster.templateId || state.brandKit.defaultTemplateId || 'pemdes-editorial';
+        const tplId = state.carousel.slides[0]?.templateId || state.poster.templateId || state.brandKit.defaultTemplateId || 'pemdes-editorial';
         state.carousel.activeIndex = 0;
         state.carousel.slides = data.carouselConcept.slides.map((s, idx) => ({
           id: `ai-car-${idx}-${Date.now()}`,
@@ -2048,6 +2173,9 @@ async function handleAction(el) {
         }));
         state.reelsBlob = null;
       }
+
+      // Foto dari form: carousel memakai foto ke-N untuk slide ke-N, reels juga ikut urutan foto.
+      if (state.manualPhotos.length) applySourcePhotos([photoUrl]);
     } catch (err) {
       state.genError = err.message || 'Gagal menghubungi AI Writer.';
     } finally {
@@ -2090,7 +2218,8 @@ async function handleAction(el) {
   if (action === 'set-template') {
     const tpl = state.templates.find((t) => t.id === el.dataset.id);
     if (!tpl) return;
-    if (state.designMode === 'carousel' && tpl.layout === 'galeri-kegiatan') {
+    if (state.designMode === 'carousel') {
+      // Carousel: template yang dipilih langsung diterapkan ke semua slide.
       state.poster.showHeader = tpl.showHeader;
       state.poster.showFooter = tpl.showFooter;
       state.poster.showWatermark = tpl.showWatermark;
@@ -2377,12 +2506,6 @@ async function handleAction(el) {
     const [moved] = state.carousel.slides.splice(idx, 1);
     state.carousel.slides.splice(target, 0, moved);
     state.carousel.activeIndex = target;
-    render();
-    return;
-  }
-  if (action === 'car-sync-tpl') {
-    const cur = state.carousel.slides[getSafeSlideIdx()];
-    if (cur) state.carousel.slides.forEach((s) => (s.templateId = cur.templateId));
     render();
     return;
   }
